@@ -127,6 +127,37 @@ def verify_examples(paths: list[Path]) -> list[str]:
     return errors
 
 
+def verify_methodology_examples() -> list[str]:
+    """Keep canonical examples aligned with security and reliability rules."""
+    text = (ROOT / "standards" / "design-patterns.md").read_text(encoding="utf-8")
+    errors: list[str] = []
+    required = (
+        "requested_by=subject",
+        "capture_response=False",
+        "settings.table_name",
+        "save_with_event(",
+        "TYPE_CHECKING",
+        "model_dump_json(by_alias=True)",
+    )
+    forbidden = (
+        "InMemoryOrderRepository",
+        "self._events.publish(",
+        'os.environ["TABLE_NAME"]',
+        "@tracer.capture_method\ndef read_order",
+    )
+    for phrase in required:
+        if phrase not in text:
+            errors.append(
+                f"design-patterns.md is missing safety example marker: {phrase}"
+            )
+    for phrase in forbidden:
+        if phrase in text:
+            errors.append(
+                f"design-patterns.md contains unsafe example phrase: {phrase}"
+            )
+    return errors
+
+
 def verify_adapter() -> list[str]:
     """Check generated files, inclusion counts, and installer behavior."""
     errors: list[str] = []
@@ -518,6 +549,7 @@ def main() -> None:
     for path in paths:
         errors.extend(scan_text(str(path.relative_to(ROOT)), public_text(path)))
     errors.extend(verify_examples(paths))
+    errors.extend(verify_methodology_examples())
     errors.extend(verify_scan_coverage(paths))
     errors.extend(verify_adapter())
     errors.extend(verify_evidence())

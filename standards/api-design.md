@@ -10,7 +10,7 @@ These keep APIs consistent across projects, so frontends, tests, and other servi
 ## URLs
 - Use plural nouns, never verbs: `/users` and `/orders/{orderId}`, not `/getUsers`.
 - Nest only for real ownership: `/users/{userId}/orders`.
-- Use kebab-case for multi-word path segments (`/risk-scores`) and camelCase for path parameters.
+- Use kebab-case for multi-word path segments (`/risk-scores`) and snake_case for path parameter names (`/orders/{order_id}`), so Python route functions receive valid keyword arguments without aliases.
 - Put the version in the path: `/v1/users`.
 
 ## Methods
