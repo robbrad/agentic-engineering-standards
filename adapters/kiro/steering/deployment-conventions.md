@@ -56,10 +56,12 @@ infra/
 ├── cdk.json
 └── package.json
 scripts/
-├── deploy.sh                 # full CDK deploy
-├── deploy-frontend.sh        # build, S3 sync, CloudFront invalidation
+├── deploy-infra.sh           # CDK deploy, without frontend content
+├── verify-access-gates.sh    # anonymous API and private-origin denial
+├── deploy-frontend.sh        # full build, S3 sync, CloudFront invalidation
+├── smoke.sh                  # deployed public and authenticated journeys
 ├── diff.sh                   # cdk diff
-└── destroy.sh                # full teardown
+└── destroy.sh                # tier-aware teardown
 ```
 
 Every script takes the AWS profile and region as arguments (for example `scripts/deploy.sh <profile> <region>`) and passes them on as `--profile` and `--region`.
@@ -85,11 +87,17 @@ new cloudfront.Distribution(this, 'SiteDistribution', {
 })
 ```
 
-- Deploy the frontend with `aws s3 sync out/ s3://<bucket> --delete`, then invalidate CloudFront with the path `/*`, which counts as a single invalidation path. Frontend deploys don't need a CDK deploy.
+- After `verify-access-gates.sh` passes, deploy the full frontend with `aws s3 sync out/ s3://<bucket> --delete`, then invalidate CloudFront with the path `/*`, which counts as a single invalidation path. Frontend-only redeployments rerun the access gate before the sync; they do not need a CDK deploy.
 
 ## Deploying
 - Run `cdk diff` before every deploy and review it for security changes, resource replacements, and cost.
 - Deploy and destroy only through the scripts in `scripts/`. The user runs them, or confirms you running them (`agent-safety.md`).
+- Treat authentication and origin access as release gates, not post-deployment checks. Use this order and stop when any step cannot prove its expected result:
+  1. `deploy-infra.sh` creates the restricted API, empty origin, and CloudFront distribution.
+  2. `verify-access-gates.sh` requires an identifiable anonymous 401 or 403 from every restricted API path.
+  3. The same script uploads one harmless probe object, requires direct S3 access to that known key to fail, and requires CloudFront access to succeed.
+  4. Only after those checks pass, `deploy-frontend.sh` uploads the full frontend and invalidates CloudFront.
+  5. `smoke.sh` proves the deliberately public paths work anonymously and restricted user journeys require authentication. List every deliberately public route in the README.
 
 ## Teardown
 - Every project has a tier-aware `scripts/destroy.sh`. It removes disposable resources and preserves resources that the project's retention policy protects. Demo-tier buckets may set `autoDeleteObjects: true` so their stacks delete cleanly.

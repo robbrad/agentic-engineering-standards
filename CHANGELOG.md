@@ -18,7 +18,7 @@ All notable changes to this project are documented here.
 
 - Replaced organization-specific credential guidance with generic named-profile and IAM Identity Center guidance.
 - Made undeclared AWS targets and project tiers fail closed.
-- Consolidated approval boundaries under the safety standard.
+- Consolidated approval boundaries under the safety standard and made authentication plus private-origin denial a fail-closed release gate before frontend publication.
 - Strengthened object-level authorization, secret delivery, idempotency scoping, SQS partial-batch guidance, and a consistent snake_case convention for OpenAPI path-parameter names.
 - Corrected canonical pattern examples to preserve caller authorization, trace privacy, event envelopes, and transactional outbox behavior.
 - Recast CDK replacement and teardown statements as tier-aware risk controls.
