@@ -19,6 +19,7 @@ These keep APIs consistent across projects, so frontends, tests, and other servi
   - A repeat with the same key and the same request returns the original response.
   - The same key with a different request is rejected with 422. A repeat that arrives while the original is still processing gets 409.
   - Store the key and the result atomically, and keep keys for at least as long as clients may retry.
+  - Scope the stored key to the authenticated caller and operation so a reused or guessed key can never return another caller's response.
   - In Lambda, Powertools Idempotency implements this.
 
 ## Response format

@@ -25,7 +25,7 @@ Demos and prototypes deploy fast, but never sloppily. Every deployment is reprod
 | Prod | Production-tier projects only | Long-lived, in its own account, changed only through a pipeline, never from an agent session |
 
 ## Infrastructure
-- All infrastructure is AWS CDK v2 in TypeScript, with no console changes and no hand-written CloudFormation.
+- All infrastructure is AWS CDK v2 in TypeScript, with no console changes and no hand-written CloudFormation. Secret values are the exception: the user or service sets them directly in the secret store, outside the template (`security-wellarchitected.md`).
 - Split stacks when resources have different lifecycles: for example, a stateful stack for tables, buckets, and databases, and a stateless stack for Lambda, API Gateway, and CloudFront. This reduces the blast radius but does not remove replacement or data-loss risk. In production, turn on termination protection for the stateful stack.
 - Otherwise keep resources together in one stack until they need a different lifecycle.
 - Removal policies and deletion protection follow the project tier (project-tiers.md).

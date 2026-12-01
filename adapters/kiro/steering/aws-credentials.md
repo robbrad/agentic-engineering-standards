@@ -8,6 +8,7 @@ inclusion: always
 - Pass `--profile` and `--region` explicitly on every AWS CLI and CDK command.
 - The user handles authentication through their approved mechanism, such as IAM Identity Center. Agents never automate interactive login or credential refresh.
 - Never place access keys, session tokens, or generated credential exports in source files, scripts, logs, or shell history.
+- Never read or print credential material: credential files, token caches, environment dumps, or output from credential-export commands.
 - Account configuration belongs in the project's `aws-config.md` instruction file.
 
 ## Account and Region selection

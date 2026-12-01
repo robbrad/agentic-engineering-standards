@@ -39,5 +39,5 @@ Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`
 - New or changed behavior comes with tests.
 
 ## Never commit
-- Secrets, credentials, or `.env` files. Commit a `.env.example` instead.
-- Build output and installed dependencies. The default `.gitignore` covers `node_modules/`, `.venv/`, `cdk.out/`, `dist/`, `out/`, `.next/`, `__pycache__/`, `.pytest_cache/`, `.env`, `*.log`, and `.DS_Store`.
+- Secrets, credentials, or any `.env` or `.env.*` file. Commit a `.env.example` instead.
+- Build output and installed dependencies. The default `.gitignore` covers `node_modules/`, `.venv/`, `cdk.out/`, `dist/`, `out/`, `.next/`, `__pycache__/`, `.pytest_cache/`, `.env`, `.env.*` while keeping `.env.example`, `*.log`, and `.DS_Store`.

@@ -26,11 +26,11 @@ Tests verify the solution; they don't define it. Never weaken, skip, or delete a
 - Finish each unit of work (request, message, job) with one summary entry: outcome, latency, the dependencies called with their latency and status, and the request ID. Powertools `inject_lambda_context` adds the request ID; propagate trace IDs to downstream calls.
 - Keep client errors (bad input, 4xx) distinguishable from server errors (bugs and dependency failures, 5xx) in logs and metrics.
 - Levels: DEBUG for development detail, INFO for significant events, WARNING for recoverable problems, ERROR for failures that need attention.
-- Never log secrets, tokens, or personal data. Add fields deliberately rather than logging whole payloads.
+- Never log secrets, tokens, or personal data. Add fields deliberately rather than logging whole payloads. Traces count as logs here: do not let a tracer capture request or response bodies that carry those values.
 
 ## Configuration
 - Runtime configuration comes from environment variables, validated at startup so a missing value fails fast with a clear message: Pydantic `BaseSettings` in Python, `zod` in TypeScript.
-- Secrets come from Secrets Manager or SSM Parameter Store, never from code or committed files.
+- Secrets come from Secrets Manager or SSM Parameter Store, never from code or committed files. An environment variable carries the secret's name or ARN, never its value (`security-wellarchitected.md`).
 - Keep a `.env.example` that lists every variable with a description.
 
 ## Dependencies

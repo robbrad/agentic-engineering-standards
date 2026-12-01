@@ -7,4 +7,6 @@ __pycache__/
 .mypy_cache/
 semantic-review/
 .env
+.env.*
+!.env.example
 *.log
