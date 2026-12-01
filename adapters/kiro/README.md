@@ -1,6 +1,6 @@
 # Kiro adapter
 
-This directory contains the generated Kiro implementation of the agent-neutral standards. Generation and installation are tested in CI; Kiro `auto` and `fileMatch` activation are not integration-tested.
+This directory contains the generated Kiro implementation of the agent-neutral standards. Generation and installation are tested in CI. A retained Kiro CLI run verifies `always` inclusion for `agent-safety.md`; `auto` and `fileMatch` activation are not integration-tested.
 
 Files under `steering/` and `templates/` are generated. Edit `standards/`, `templates/`, or `config/kiro-adapter.json`, then run:
 

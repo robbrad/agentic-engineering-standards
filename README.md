@@ -18,11 +18,11 @@ A durable rule should let an engineer or agent recover its intent when the exact
 
 | Adapter | Status | Location |
 |---|---|---|
-| Kiro | Generated and installation-checked; inclusion activation not integration-tested | `adapters/kiro/` |
+| Kiro | Available; generation, installation, and safety `always` activation checked | `adapters/kiro/` |
 | Claude Code | Planned | Not included in this release |
 | AGENTS.md | Planned | Not included in this release |
 
-Only the Kiro adapter is implemented. CI verifies generation, metadata, and installation; it does not integration-test Kiro's `auto` or `fileMatch` activation. The standards are the source of truth. Generated adapter files must not be edited directly.
+Only the Kiro adapter is implemented. CI verifies generation, metadata, and installation. A retained Kiro CLI run verifies `always` inclusion for the safety standard through workspace and global installation paths. Kiro's `auto` and `fileMatch` activation remain untested. The standards are the source of truth. Generated adapter files must not be edited directly.
 
 ## Installation prerequisites
 
@@ -100,7 +100,7 @@ CI confirms that generated files and templates are current, examples parse, safe
 ## Known limitations
 
 - These standards guide a model; they are not a hard security boundary. Tool permissions, platform controls, and human approval still enforce consequential actions.
-- Kiro's `auto` and `fileMatch` activation is not integration-tested. Approval, credential, and tier rules are always included for that reason.
+- Kiro's `auto` and `fileMatch` activation is not integration-tested. A retained one-run check verifies `always` inclusion for `agent-safety.md` through workspace and global installation paths.
 - Code examples in the standards are parsed and checked for safety-critical markers, not executed as complete applications. The surrounding standard remains authoritative.
 - Product facts not checked against a primary source remain marked pending in `docs/sources.md`.
 - Tier describes the project. Per-stage hardening for disposable and production deployments is not fully modeled yet.

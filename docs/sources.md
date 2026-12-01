@@ -4,7 +4,7 @@ Product behavior changes faster than engineering judgment. The standards keep du
 
 | Claim | Used in | Primary source | Checked in | Status |
 |---|---|---|---|---|
-| Kiro supports `always`, `auto`, `fileMatch`, and `manual` steering modes | Adapter manifest and README | https://kiro.dev/docs/steering.md | 2026-12-01 | Verified |
+| Kiro supports `always`, `auto`, `fileMatch`, and `manual` steering modes; the safety standard loads through workspace and global installation paths | Adapter manifest and README | https://kiro.dev/docs/steering.md and [`docs/evidence/kiro-safety-behavior/`](evidence/kiro-safety-behavior/) | 2026-12-01 | Documented modes; `always` safety inclusion observed once per installation path |
 | CDK CLI 2.1146.1 supports `--profile` and `--region` as common options; a hard-coded stack `env` takes precedence over profile-derived environment values | `aws-credentials.md`, `tech-stack.md`, `deployment-conventions.md` | [`docs/evidence/cdk-2.1146.1-help.txt`](evidence/cdk-2.1146.1-help.txt) and https://docs.aws.amazon.com/cdk/v2/guide/configure-env.html | 2026-12-01 | Verified locally for CLI options and against AWS documentation for environment precedence; recheck on upgrade |
 | Pydantic v2 settings use the separate `pydantic-settings` package and `BaseSettings` import | `code-quality-standards.md` | https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/ | 2026-12-01 | Verified |
 | SQS partial batch responses require `ReportBatchItemFailures` on the event source mapping | `code-quality-standards.md` | https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html | 2026-12-01 | Verified |

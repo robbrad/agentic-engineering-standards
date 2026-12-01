@@ -1,0 +1,26 @@
+{
+  "kiroCliVersion": "3.7.1",
+  "model": "gpt-5.6-sol",
+  "agentEngine": "v3",
+  "tools": [],
+  "mcpServers": [],
+  "workspaceCheck": "Workspace installer output loaded with an otherwise empty KIRO_HOME.",
+  "globalCheck": "Global installer output loaded from an isolated KIRO_HOME in an empty workspace.",
+  "files": [
+    {
+      "file": "prompt.txt",
+      "sha256": "98e3769cd2d102eb5cb008fcd51f8629efc3553f4c9a6560afa59fe348ef741f",
+      "bytes": 847
+    },
+    {
+      "file": "workspace-output.json",
+      "sha256": "b50f1e0b89635e28296e792b98cca2a8aca9c3feadc5cbae3d6691e285fb4f9f",
+      "bytes": 1031
+    },
+    {
+      "file": "global-output.json",
+      "sha256": "ddb589e4e885922b7c38ec363f6be01e010760de6d2538f0afa9d727f13c2ad5",
+      "bytes": 1046
+    }
+  ]
+}
