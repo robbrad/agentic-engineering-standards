@@ -9,7 +9,7 @@ Demos and prototypes deploy fast, but never sloppily. Every deployment is reprod
 | Local | Development and unit tests | Developer machine |
 | Dev | Integration tests and shared demos | Long-running; one stack per developer or branch when tests need isolation |
 | Demo | Stakeholder presentations | Deployed on demand, torn down afterwards |
-| Prod | Production-tier projects only | Long-lived, in its own account, changed only through a pipeline, never from an agent session |
+| Prod | Production-tier projects only | Long-lived, in its own account, changed through a pipeline; a direct agent change requires a named exception under `agent-safety.md` |
 
 ## Infrastructure
 - All infrastructure is AWS CDK v2 in TypeScript, with no console changes and no hand-written CloudFormation. Secret values are the exception: the user or service sets them directly in the secret store, outside the template (`security-wellarchitected.md`).

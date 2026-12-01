@@ -52,7 +52,7 @@ Or install the standards globally for all Kiro workspaces:
 
 The workspace path must already exist and must not itself be a symbolic link. The installer resolves parent path components before writing. It:
 
-- copies the 17 generated standards to `<project>/.kiro/steering/` or `~/.kiro/steering/`;
+- copies the 17 generated standards to `<project>/.kiro/steering/`, `$KIRO_HOME/steering/` when `KIRO_HOME` is set, or `~/.kiro/steering/`;
 - backs up changed files before replacing them;
 - backs up and removes an `aws-config.md.example` left by an earlier release;
 - creates workspace `aws-config.md` from `templates/aws-config.md` when the project has none;
@@ -99,6 +99,7 @@ CI confirms that generated files and templates are current, examples parse, safe
 
 ## Known limitations
 
+- These standards guide a model; they are not a hard security boundary. Tool permissions, platform controls, and human approval still enforce consequential actions.
 - Kiro's `auto` and `fileMatch` activation is not integration-tested. Approval, credential, and tier rules are always included for that reason.
 - Code examples in the standards are parsed and checked for safety-critical markers, not executed as complete applications. The surrounding standard remains authoritative.
 - Product facts not checked against a primary source remain marked pending in `docs/sources.md`.

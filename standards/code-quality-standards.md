@@ -51,4 +51,4 @@ How much to add depends on the project tier (project-tiers.md).
 
 ## Event handlers
 - Make handlers for asynchronous and queue-triggered events idempotent, because events can arrive more than once (Powertools Idempotency).
-- Use partial batch responses for SQS, Kinesis, and DynamoDB Streams so one bad record does not fail the whole batch (Powertools Batch). The event source mapping must opt in with `ReportBatchItemFailures`; otherwise Lambda ignores the partial response. Prove the wiring with a test in which one failed record is retried while successful records are not.
+- Use partial batch responses for SQS, Kinesis, and DynamoDB Streams so one bad record does not force the default whole-batch retry behavior (Powertools Batch). The event source mapping must opt in with the service's partial-failure response type, `ReportBatchItemFailures`; otherwise Lambda ignores the response and applies its default batch semantics. For SQS, prove the wiring with a test in which one failed record is retried while successful records are not. For ordered streams, prove where processing stops and which failed or unprocessed records are retried.

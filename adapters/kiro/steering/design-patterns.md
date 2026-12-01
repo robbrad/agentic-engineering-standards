@@ -149,12 +149,12 @@ class DocumentPublisher:
         key = f"documents/{document.id}/{document.filename}"
         self._bucket.put_object(Key=key, Body=document.content)
         self._table.put_item(Item=document.to_item(s3_key=key))
-        event = DocumentPublishedEnvelope.for_document(document)
+        event = DocumentPublishedEnvelope.from_stored_document(document)
         self._topic.publish(Message=event.model_dump_json(by_alias=True))
         return key
 ```
 
-This facade is not atomic across S3, DynamoDB, and SNS. Deterministic storage keys make the first two writes idempotent, but a retry can publish the announcement more than once. Use this shape only when partial state is recoverable and consumers deduplicate. When the database record and event must agree, persist an outbox record in the same database transaction and publish it separately.
+This facade is not atomic across S3, DynamoDB, and SNS. Deterministic storage keys make the first two writes idempotent, but a retry can publish the announcement more than once. When partial state is recoverable, deterministic retries are usually simpler than compensation logic. Use this shape only when consumers deduplicate on an `eventId` stored with the document and reused by `from_stored_document`. When the database record and event must agree, persist an outbox record in the same database transaction and publish it separately.
 
 ## Decorators and middleware
 For cross-cutting behavior in Lambda, stack the Powertools decorators on a thin handler and let the event handler do routing and error mapping. SDK clients and repositories are created once at module level.
@@ -229,7 +229,7 @@ def handler(event: dict[str, object], context: LambdaContext) -> dict[str, objec
     return app.resolve(event, context)
 ```
 
-Authentication belongs in the API Gateway authorizer rather than a handler decorator. Authorization for this order belongs in the domain call: `get_order` receives the authenticated caller and returns `OrderNotFoundError` when the order is missing or belongs to someone else, so another caller's order looks the same as a nonexistent one.
+Authentication belongs in the API Gateway authorizer rather than a handler decorator. Authorization for this order belongs in the domain call: `get_order` receives the authenticated caller and raises `OrderNotFoundError` when the order is missing or belongs to someone else, so another caller's order looks the same as a nonexistent one.
 
 ## Strategy
 Use it when there are at least two real implementations, chosen at runtime.
@@ -310,15 +310,14 @@ class CreateOrderHandler:
 
     def handle(self, command: CreateOrder) -> str:
         order = Order.create(command.customer_id, command.items)
-        self._orders.save_with_event(
+        return self._orders.save_with_event(
             order,
             event=OrderCreated(order_id=order.id),
             idempotency_key=command.idempotency_key,
         )
-        return order.id
 ```
 
-The SQS-triggered Lambda parses each record into `CreateOrder` and calls the handler. `save_with_event` is one deep repository operation: it conditionally saves the order and a versioned outbox event in the same DynamoDB transaction. A separate publisher delivers the outbox event and reuses its `eventId` on retries. Powertools Batch reports failed records individually. The conditional write keyed on the caller-scoped idempotency key prevents duplicate orders when SQS redelivers a message.
+The SQS-triggered Lambda parses each record into `CreateOrder` and calls the handler. `save_with_event` is one deep repository operation: it conditionally saves the order and a versioned outbox event in the same DynamoDB transaction, returns the stored order ID for an identical replay, and raises a conflict when the key is reused with different input. A separate publisher delivers the outbox event and reuses its `eventId` on retries. Powertools Batch reports failed records individually. The caller-scoped idempotency key prevents duplicate orders when SQS redelivers a message.
 
 ## Caching proxy
 In Lambda, an in-memory cache lives only as long as one execution environment, and concurrent environments don't share it. Use one only for data that can be up to `ttlMs` stale; when every caller must see the same data, use DAX or ElastiCache.

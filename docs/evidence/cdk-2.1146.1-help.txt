@@ -1,0 +1,6 @@
+Command: cdk --version
+2.1146.1 (build 8c52d44)
+
+Command: cdk --help | grep -E -- "--profile|--region"
+  --profile                         Use the indicated AWS profile as the default
+  --region                          Use the indicated AWS region as the default

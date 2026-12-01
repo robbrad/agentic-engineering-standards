@@ -139,9 +139,10 @@ def verify_standard_references() -> list[str]:
         "NNNN-title.md",
     }
     errors: list[str] = []
-    pattern = re.compile(r"`(?:[^`/]*/)*([a-zA-Z0-9_-]+\.md)`")
+    pattern = re.compile(r"\b(?:[A-Za-z0-9_.-]+/)*([a-zA-Z0-9_-]+\.md)\b")
     for path in standards:
-        for reference in pattern.findall(path.read_text(encoding="utf-8")):
+        text = re.sub(r"https?://\S+", "", path.read_text(encoding="utf-8"))
+        for reference in pattern.findall(text):
             if reference not in names and reference not in allowed:
                 errors.append(
                     f"{path.relative_to(ROOT)} references missing Markdown file: {reference}"
@@ -271,6 +272,22 @@ def verify_adapter() -> list[str]:
             errors.append(
                 "Kiro installer did not install the AWS configuration template exactly"
             )
+        configured_bytes = b"---\ninclusion: always\n---\n\nTier: prototype\n"
+        installed_config.write_bytes(configured_bytes)
+        configured_rerun = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if (
+            configured_rerun.returncode != 0
+            or installed_config.read_bytes() != configured_bytes
+        ):
+            errors.append(
+                "workspace Kiro installation changed a configured aws-config.md"
+            )
 
         changed_file = steering_directory / "principles.md"
         changed_file.write_text(
@@ -304,6 +321,7 @@ def verify_adapter() -> list[str]:
         global_home = temporary_root / "global-home"
         global_home.mkdir()
         global_environment = os.environ.copy()
+        global_environment.pop("KIRO_HOME", None)
         global_environment["HOME"] = str(global_home)
         global_command = [str(ROOT / "install.sh")]
         global_first = subprocess.run(
@@ -323,6 +341,18 @@ def verify_adapter() -> list[str]:
             )
         if global_config.exists():
             errors.append("global Kiro installation created aws-config.md")
+        global_explicit_home = subprocess.run(
+            [str(ROOT / "install.sh"), str(global_home)],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=global_environment,
+        )
+        if global_explicit_home.returncode != 0 or global_config.exists():
+            errors.append(
+                "explicit HOME path was misclassified as a workspace installation"
+            )
         preserved_config = b"existing global configuration\n"
         global_config.write_bytes(preserved_config)
         global_second = subprocess.run(
@@ -338,6 +368,27 @@ def verify_adapter() -> list[str]:
             or global_config.read_bytes() != preserved_config
         ):
             errors.append("global Kiro installation changed an existing aws-config.md")
+
+        alternate_kiro_home = temporary_root / "alternate-kiro-home"
+        alternate_kiro_home.mkdir()
+        alternate_environment = global_environment.copy()
+        alternate_environment["KIRO_HOME"] = str(alternate_kiro_home)
+        alternate_result = subprocess.run(
+            global_command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=alternate_environment,
+        )
+        alternate_steering = alternate_kiro_home / "steering"
+        if (
+            alternate_result.returncode != 0
+            or len(list(alternate_steering.glob("*.md"))) != 17
+        ):
+            errors.append("global Kiro installation did not honor KIRO_HOME")
+        if (alternate_steering / "aws-config.md").exists():
+            errors.append("KIRO_HOME global installation created aws-config.md")
 
         symlink_workspace = temporary_root / "symlink-project"
         symlink_steering = symlink_workspace / ".kiro" / "steering"

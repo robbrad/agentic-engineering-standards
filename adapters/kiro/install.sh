@@ -21,14 +21,23 @@ resolve_install_root() {
   printf '%s\n' "$physical"
 }
 
+HOME_ROOT="$(resolve_install_root "$HOME")"
 if [ "$#" -ge 1 ]; then
   INSTALL_ROOT="$(resolve_install_root "$1")"
-  IS_WORKSPACE=1
 else
-  INSTALL_ROOT="$(resolve_install_root "$HOME")"
-  IS_WORKSPACE=0
+  INSTALL_ROOT="$HOME_ROOT"
 fi
-KIRO_DIR="$INSTALL_ROOT/.kiro"
+if [ "$INSTALL_ROOT" = "$HOME_ROOT" ]; then
+  IS_WORKSPACE=0
+  if [ -n "${KIRO_HOME:-}" ]; then
+    KIRO_DIR="$(resolve_install_root "$KIRO_HOME")"
+  else
+    KIRO_DIR="$HOME_ROOT/.kiro"
+  fi
+else
+  IS_WORKSPACE=1
+  KIRO_DIR="$INSTALL_ROOT/.kiro"
+fi
 DEST="$KIRO_DIR/steering"
 BACKUP_ROOT="$KIRO_DIR/steering-backups"
 CONFIG_TARGET="$DEST/aws-config.md"

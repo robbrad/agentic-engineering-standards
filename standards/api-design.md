@@ -8,9 +8,9 @@ These keep APIs consistent across projects, so frontends, tests, and other servi
 - Return only the fields the client needs.
 
 ## URLs
-- Use plural nouns, never verbs: `/users` and `/orders/{orderId}`, not `/getUsers`.
-- Nest only for real ownership: `/users/{userId}/orders`.
-- Use kebab-case for multi-word path segments (`/risk-scores`) and snake_case for path parameter names (`/orders/{order_id}`), so Python route functions receive valid keyword arguments without aliases.
+- Use plural nouns, never verbs: `/users` and `/orders/{order_id}`, not `/getUsers`.
+- Nest only for real ownership: `/users/{user_id}/orders`.
+- Use kebab-case for multi-word path segments (`/risk-scores`) and snake_case for path parameter names (`/orders/{order_id}`). Keeping OpenAPI parameter names aligned with Python keyword arguments avoids per-handler aliases; generated clients may map them to local naming conventions.
 - Put the version in the path: `/v1/users`.
 
 ## Methods
