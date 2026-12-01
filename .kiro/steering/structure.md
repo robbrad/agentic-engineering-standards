@@ -8,10 +8,11 @@ inclusion: always
 
 | Path | Responsibility | May depend on |
 |---|---|---|
-| `standards/` | Vendor-neutral engineering decisions and examples | Nothing under `adapters/` |
+| `standards/` | Agent-neutral engineering decisions and examples | Nothing under `adapters/` |
+| `templates/` | Project configuration copied by an adapter, never loaded as standards | Nothing under `adapters/` |
 | `config/` | Adapter-specific loading metadata | Standard filenames |
-| `adapters/kiro/` | Generated Kiro distribution and installer | `standards/` through the build script |
-| `scripts/` | Generation and release verification | `standards/`, `config/`, and generated adapters |
+| `adapters/kiro/` | Generated Kiro distribution and installer | `standards/` and `templates/` through the build script |
+| `scripts/` | Generation and release verification | `standards/`, `templates/`, `config/`, and generated adapters |
 | `docs/` | Article source, methodology, and evidence limitations | Published standards and verifier results |
 
 ## Boundaries

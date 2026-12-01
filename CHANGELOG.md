@@ -6,14 +6,24 @@ All notable changes to this project are documented here.
 
 ### Added
 
-- Vendor-neutral engineering standards for AWS serverless work.
+- Agent-neutral engineering standards for AWS serverless work.
 - Generated Kiro adapter with 17 steering files.
-- Repeatable global and workspace installer.
-- Public release verifier and CI workflow.
-- Appendix-free article source and exploratory comparison notes.
+- Non-overridable agent safety rules for untrusted content, approvals, targets, secrets, and real data.
+- Repeatable global and workspace installer with project-specific AWS configuration templates.
+- Primary-source register for time-sensitive product claims.
+- Public release verifier and read-only CI workflow.
+- Appendix-free article source and retained controlled-comparison evidence.
 
 ### Changed
 
 - Replaced organization-specific credential guidance with generic named-profile and IAM Identity Center guidance.
+- Made undeclared AWS targets and project tiers fail closed.
+- Consolidated approval boundaries under the safety standard.
+- Strengthened object-level authorization, secret delivery, idempotency scoping, and SQS partial-batch guidance.
+- Corrected canonical pattern examples to preserve caller authorization, trace privacy, event envelopes, and transactional outbox behavior.
 - Recast CDK replacement and teardown statements as tier-aware risk controls.
 - Updated Kiro custom-agent guidance for current CLI V3 inheritance behavior.
+
+### Removed
+
+- Active global AWS configuration template from generated steering. Global installs no longer create project-specific account or tier configuration.

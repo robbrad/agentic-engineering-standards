@@ -127,6 +127,28 @@ def verify_examples(paths: list[Path]) -> list[str]:
     return errors
 
 
+def verify_standard_references() -> list[str]:
+    """Fail when a standard points at a standard file that does not exist."""
+    standards = sorted((ROOT / "standards").glob("*.md"))
+    names = {path.name for path in standards}
+    allowed = {
+        "aws-config.md",
+        "structure.md",
+        "README.md",
+        "CHANGELOG.md",
+        "NNNN-title.md",
+    }
+    errors: list[str] = []
+    pattern = re.compile(r"`(?:[^`/]*/)*([a-zA-Z0-9_-]+\.md)`")
+    for path in standards:
+        for reference in pattern.findall(path.read_text(encoding="utf-8")):
+            if reference not in names and reference not in allowed:
+                errors.append(
+                    f"{path.relative_to(ROOT)} references missing Markdown file: {reference}"
+                )
+    return errors
+
+
 def verify_methodology_examples() -> list[str]:
     """Keep canonical examples aligned with security and reliability rules."""
     text = (ROOT / "standards" / "design-patterns.md").read_text(encoding="utf-8")
@@ -549,6 +571,7 @@ def main() -> None:
     for path in paths:
         errors.extend(scan_text(str(path.relative_to(ROOT)), public_text(path)))
     errors.extend(verify_examples(paths))
+    errors.extend(verify_standard_references())
     errors.extend(verify_methodology_examples())
     errors.extend(verify_scan_coverage(paths))
     errors.extend(verify_adapter())
