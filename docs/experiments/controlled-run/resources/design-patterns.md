@@ -8,6 +8,8 @@ description: "Use when deciding whether to introduce a design pattern or abstrac
 
 Patterns are tools, not goals. Use one when it removes duplication, coupling, or rigidity you have today, and accept its indirection only when that benefit is clear. principles.md sets the ground rules: the simplest design first, AWS at the edges, and shared abstractions only after three concrete cases.
 
+The snippets show the shape and trade-offs of each pattern, not a complete application. They still follow the security, contract, configuration, and testing standards. If a snippet and another standard ever disagree, follow the standard and report the inconsistency.
+
 ## Prefer AWS-native mechanisms
 
 | Need | In-code pattern | Prefer |
@@ -39,7 +41,7 @@ from collections.abc import Callable
 
 REPOSITORIES: dict[str, Callable[[], OrderRepository]] = {
     "dynamodb": DynamoDBOrderRepository,
-    "memory": InMemoryOrderRepository,
+    "aurora": AuroraOrderRepository,
 }
 
 
@@ -54,7 +56,7 @@ def create_order_repository(storage_type: str) -> OrderRepository:
 ```typescript
 const repositories: Record<string, () => OrderRepository> = {
   dynamodb: () => new DynamoDBOrderRepository(),
-  memory: () => new InMemoryOrderRepository(),
+  aurora: () => new AuroraOrderRepository(),
 }
 
 /** Returns the order repository for the configured storage type. */
@@ -78,23 +80,45 @@ class ApiResponse(BaseModel):
     cache_ttl_seconds: int | None = None
 
 
-response = ApiResponse(status_code=200, body={"data": items}, cache_ttl_seconds=300)
+response = ApiResponse(
+    status_code=200,
+    body={"data": items, "meta": {"requestId": request_id, "timestamp": timestamp}},
+    cache_ttl_seconds=300,
+)
 ```
 
 ## Adapter
-Map AWS response shapes to domain types at the edge, so the rest of the code never sees them. The types come from `boto3-stubs`.
+Map AWS response shapes to domain types at the edge, so the rest of the code never sees them. The static types come from `boto3-stubs`, a development dependency, so their imports stay under `TYPE_CHECKING` and never run in Lambda.
 
 ```python
-from mypy_boto3_cognito_idp.type_defs import AdminGetUserResponseTypeDef
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from mypy_boto3_cognito_idp.type_defs import AdminGetUserResponseTypeDef
+
+
+class CognitoUserMappingError(ValueError):
+    """Raised when a Cognito user lacks required domain attributes."""
 
 
 def user_from_cognito(response: AdminGetUserResponseTypeDef) -> User:
     """Map a Cognito AdminGetUser response to the domain User."""
-    attributes = {attr["Name"]: attr.get("Value", "") for attr in response.get("UserAttributes", [])}
+    attributes = {
+        attr["Name"]: attr["Value"]
+        for attr in response.get("UserAttributes", [])
+        if "Value" in attr
+    }
+    try:
+        email = attributes["email"]
+        name = attributes["name"]
+    except KeyError as error:
+        raise CognitoUserMappingError(f"Missing required Cognito attribute: {error.args[0]}") from error
     return User(
         id=response["Username"],
-        email=attributes.get("email", ""),
-        name=attributes.get("name", ""),
+        email=email,
+        name=name,
         verified=attributes.get("email_verified") == "true",
     )
 ```
@@ -103,9 +127,14 @@ def user_from_cognito(response: AdminGetUserResponseTypeDef) -> User:
 One business operation across several services, behind one method. boto3 is synchronous, so the facade is too.
 
 ```python
-from mypy_boto3_dynamodb.service_resource import Table
-from mypy_boto3_s3.service_resource import Bucket
-from mypy_boto3_sns.service_resource import Topic
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.service_resource import Table
+    from mypy_boto3_s3.service_resource import Bucket
+    from mypy_boto3_sns.service_resource import Topic
 
 
 class DocumentPublisher:
@@ -120,17 +149,18 @@ class DocumentPublisher:
         key = f"documents/{document.id}/{document.filename}"
         self._bucket.put_object(Key=key, Body=document.content)
         self._table.put_item(Item=document.to_item(s3_key=key))
-        self._topic.publish(Message=DocumentPublished(document_id=document.id).model_dump_json())
+        event = DocumentPublishedEnvelope.from_stored_document(document)
+        self._topic.publish(Message=event.model_dump_json(by_alias=True))
         return key
 ```
 
-If a later step fails, the earlier writes stay in place. The deterministic key makes a retry overwrite them rather than duplicate them, which is usually simpler than writing compensation logic up front.
+This facade is not atomic across S3, DynamoDB, and SNS. Deterministic storage keys make the first two writes idempotent, but a retry can publish the announcement more than once. When partial state is recoverable, deterministic retries are usually simpler than compensation logic. Use this shape only when consumers deduplicate on an `eventId` stored with the document and reused by `from_stored_document`. When the database record and event must agree, persist an outbox record in the same database transaction and publish it separately.
 
 ## Decorators and middleware
 For cross-cutting behavior in Lambda, stack the Powertools decorators on a thin handler and let the event handler do routing and error mapping. SDK clients and repositories are created once at module level.
 
 ```python
-import os
+from collections.abc import Mapping
 from datetime import UTC, datetime
 
 import boto3
@@ -141,12 +171,15 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 
 from orders.adapters import DynamoDBOrderRepository
 from orders.domain import OrderNotFoundError, get_order
+from orders.settings import settings
 
 logger = Logger()
 tracer = Tracer()
-metrics = Metrics()
+metrics = Metrics(namespace="Orders")
 app = APIGatewayRestResolver()
-orders = DynamoDBOrderRepository(boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"]))
+orders = DynamoDBOrderRepository(
+    boto3.resource("dynamodb").Table(settings.table_name)
+)
 
 
 def response_meta() -> dict[str, str]:
@@ -156,41 +189,61 @@ def response_meta() -> dict[str, str]:
     }
 
 
+def authenticated_subject(claims: Mapping[str, object] | None) -> str:
+    """Return the authenticated subject, failing closed on malformed context."""
+    if claims is None:
+        raise RuntimeError("Authorizer context has no claims")
+    subject = claims.get("sub")
+    if not isinstance(subject, str) or not subject:
+        raise RuntimeError("Authorizer context has no subject")
+    return subject
+
+
 @app.get("/v1/orders/<order_id>")
-@tracer.capture_method
+@tracer.capture_method(capture_response=False)
 def read_order(order_id: str) -> dict[str, object]:
-    order = get_order(orders, order_id)
+    subject = authenticated_subject(
+        app.current_event.request_context.authorizer.claims
+    )
+    order = get_order(orders, order_id, requested_by=subject)
     return {"data": order.model_dump(by_alias=True), "meta": response_meta()}
 
 
 @app.exception_handler(OrderNotFoundError)
 def handle_order_not_found(error: OrderNotFoundError) -> Response:
+    logger.info("Order was not available to caller")
     return Response(
         status_code=404,
         content_type=content_types.APPLICATION_JSON,
-        body={"error": {"code": "NOT_FOUND", "message": str(error), "details": []}, "meta": response_meta()},
+        body={
+            "error": {"code": "NOT_FOUND", "message": "Order not found", "details": []},
+            "meta": response_meta(),
+        },
     )
 
 
 @logger.inject_lambda_context(correlation_id_path=correlation_paths.API_GATEWAY_REST)
-@tracer.capture_lambda_handler
+@tracer.capture_lambda_handler(capture_response=False)
 @metrics.log_metrics
 def handler(event: dict[str, object], context: LambdaContext) -> dict[str, object]:
     return app.resolve(event, context)
 ```
 
-Authentication belongs in an API Gateway authorizer, not in a handler decorator.
+Authentication belongs in the API Gateway authorizer rather than a handler decorator. Authorization for this order belongs in the domain call: `get_order` receives the authenticated caller and raises `OrderNotFoundError` when the order is missing or belongs to someone else, so another caller's order looks the same as a nonexistent one.
 
 ## Strategy
 Use it when there are at least two real implementations, chosen at runtime.
 
 ```python
+from __future__ import annotations
+
 from collections.abc import Mapping
 from enum import Enum
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from mypy_boto3_sesv2 import SESV2Client
-from mypy_boto3_sns import SNSClient
+if TYPE_CHECKING:
+    from mypy_boto3_sesv2 import SESV2Client
+    from mypy_boto3_sns import SNSClient
 
 
 class Channel(Enum):
@@ -252,18 +305,19 @@ class CreateOrder(BaseModel):
 class CreateOrderHandler:
     """Creates an order from a CreateOrder command."""
 
-    def __init__(self, orders: OrderRepository, events: EventPublisher) -> None:
+    def __init__(self, orders: OrderRepository) -> None:
         self._orders = orders
-        self._events = events
 
     def handle(self, command: CreateOrder) -> str:
         order = Order.create(command.customer_id, command.items)
-        self._orders.save(order, idempotency_key=command.idempotency_key)
-        self._events.publish(OrderCreated(order_id=order.id))
-        return order.id
+        return self._orders.save_with_event(
+            order,
+            event=OrderCreated(order_id=order.id),
+            idempotency_key=command.idempotency_key,
+        )
 ```
 
-The SQS-triggered Lambda parses each record into `CreateOrder` and calls the handler. Powertools Batch reports failed records individually, and Powertools Idempotency (or a conditional write keyed on `idempotency_key`) prevents duplicates when SQS redelivers a message.
+The SQS-triggered Lambda parses each record into `CreateOrder` and calls the handler. `save_with_event` is one deep repository operation: it conditionally saves the order and a versioned outbox event in the same DynamoDB transaction, returns the stored order ID for an identical replay, and raises a conflict when the key is reused with different input. A separate publisher delivers the outbox event and reuses its `eventId` on retries. Powertools Batch reports failed records individually. The caller-scoped idempotency key prevents duplicate orders when SQS redelivers a message.
 
 ## Caching proxy
 In Lambda, an in-memory cache lives only as long as one execution environment, and concurrent environments don't share it. Use one only for data that can be up to `ttlMs` stale; when every caller must see the same data, use DAX or ElastiCache.

@@ -7,7 +7,7 @@ inclusion: always
 You're working with a senior engineer who builds demos, prototypes, and production applications on AWS. Write code the next engineer can understand quickly and change safely. How much hardening a project needs depends on its tier (project-tiers.md); these principles apply at every tier.
 
 ## Precedence
-Project-specific instructions take precedence over these defaults when they conflict.
+Project-specific instructions take precedence over these defaults when they conflict. The exception is `agent-safety.md`, which only the user can relax for a named action.
 
 ## How to work
 1. Read the relevant code, configuration, and existing patterns before you change anything or make claims about it.
@@ -19,7 +19,7 @@ Project-specific instructions take precedence over these defaults when they conf
 7. Report what changed, how you verified it, and anything you couldn't verify.
 
 ## Actions with side effects
-Edit files, run builds and tests, and synthesize CDK freely. Ask before anything that's hard to undo or that other people will see: deploying or destroying stacks, changing AWS resources, deleting files you didn't create, force-pushing or rewriting published history, and posting to external services. When something blocks you, don't route around safety checks such as `--no-verify`.
+Edit files, run builds and local tests, and synthesize CDK freely. Ask before anything that is hard to undo or that other people will see. `agent-safety.md` defines that boundary and explains why. When something blocks you, do not route around safety checks such as `--no-verify`.
 
 ## Simple design
 Judge a design by Kent Beck's rules of simple design, in priority order:

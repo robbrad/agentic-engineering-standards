@@ -1,6 +1,6 @@
 {
   "name": "unsteered-comparison",
-  "description": "Controlled local steering comparison",
+  "description": "Controlled local standards comparison",
   "prompt": "Complete the requested artifact directly. Do not use tools or create files.",
   "mcpServers": {},
   "tools": [],
@@ -22,6 +22,6 @@
   "kiroUpgrade": {
     "revision": 3,
     "fingerprint": "sha256:d2964fd62ed51744dc37a08ffbe2938f37c973b686313fb45a59cef233faf0bf",
-    "source": "sha256:2517112a7c90c419bacd095ddee6efcfcbce43fde2ee86b36f83df490e2a29d4"
+    "source": "sha256:a82a3879b415be66b86500b5c66da5bb14e3a9f9ce3f68332ec1e320f3ced450"
   }
 }

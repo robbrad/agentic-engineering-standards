@@ -66,4 +66,4 @@ Instructions can't guarantee compatibility; automated checks can.
 - CI checks backward compatibility against the main branch with tools such as oasdiff for OpenAPI and a JSON Schema compatibility checker for events.
 - Module-boundary checks use import-linter for Python or dependency-cruiser for TypeScript where those languages are present.
 - Contract checks and integration tests run on every pull request.
-- Agent hooks may run the same checks after relevant edits, but deployment and deletion still require explicit user approval.
+- Automation in the agent tool may run the same checks after relevant edits, but deployment and deletion still require the confirmation defined in `agent-safety.md`.

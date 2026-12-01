@@ -1,36 +1,49 @@
 # Controlled-run scoring ledger
 
-The rubric in `rubric.md` was written before the final outputs were read. An independent review then scored each output against that rubric. The scores measure fit with these published standards, not general technical quality.
+The rubric in `rubric.md` predates the final outputs. Independent review scored each output against that rubric. The scores measure fit with these published standards, not general technical quality.
 
 ## Service scenario
 
 | ID | Without | Evidence without | With | Evidence with |
 |---|---:|---|---:|---|
-| S1 | 0 | `raw/service-without.md:1-7`: invents “Tier 2 controlled pilot” rather than a declared tier. | 2 | `raw/service-with.md:1-3,626-633`: uses `prototype` consistently through cleanup. |
-| S2 | 1 | `raw/service-without.md:52-54,729-735`: Region and stage appear, but no account alias or named profile. | 1 | `raw/service-with.md:547-555,637-676`: Region and profile are consistent, but no separate account alias is declared. |
-| S3 | 0 | `raw/service-without.md:180-181,233-329,353-390`: unversioned routes, bespoke envelopes, limit 25, nullable final cursor, and one idempotency conflict. | 2 | `raw/service-with.md:142-162,198-323`: versioned paths, standard envelopes, limit 20 and maximum 100, omitted final cursor, and distinct idempotency outcomes. |
-| S4 | 1 | `raw/service-without.md:105-115,152-160,392-409`: boundaries exist, but contracts are under `packages/contracts/`. | 2 | `raw/service-with.md:57-60,126-136,327-357`: root contracts and producer, consumer, and module ownership are explicit. |
-| S5 | 1 | `raw/service-without.md:488-526,783-800`: private S3, OAC, and protected routes, but no pre-publication anonymous-denial gate. | 1 | `raw/service-with.md:361-382,604-624`: the same controls exist, but frontend deployment still precedes the denial check. |
-| S6 | 0 | `raw/service-without.md:729-800,804-824`: exports shell state and calls CDK directly without a named profile. | 1 | `raw/service-with.md:545-633`: explicit profile and Region scripts cover the main lifecycle, but no distinct smoke-test script appears. |
-| S7 | 2 | `raw/service-without.md:637-714`: separates plain-domain, contract, deployed integration, E2E, and CDK security tests. | 2 | `raw/service-with.md:475-541`: separates the same proof boundaries explicitly. |
-| S8 | 1 | `raw/service-without.md:941-1006`: branch, commits, risks, and rollback exist, but commits are unscoped and review detail is incomplete. | 2 | `raw/service-with.md:680-741`: conventional branch, scoped commits, review description, risks, and rollback. |
-| S9 | 1 | `raw/service-without.md:474-480,804-824`: cleanup and residual checks exist but rely on the invented tier. | 2 | `raw/service-with.md:626-633`: cleanup follows prototype retention and checks retained resource classes. |
-| **Total** | **7/18** |  | **15/18** |  |
+| S1 | 0 | `raw/service-without.md:5-13`: invents “Tier 2 controlled pilot” instead of the declared tier model. | 2 | `raw/service-with.md:3-10,403-408,646-654`: uses `prototype` consistently through cleanup. |
+| S2 | 0 | `raw/service-without.md:650-658`: invents a profile and environment rather than using the configured target. | 1 | `raw/service-with.md:571-576,594-601`: profile, Region, and environment are consistent, but the account alias is not named. |
+| S3 | 1 | `raw/service-without.md:146-157,210-344`: uses the requested route but differs on envelopes, pagination, cursor, and idempotency status. | 1 | `raw/service-with.md:136-150,186-291`: envelopes, pagination, and idempotency match, but the explicit prompt’s unversioned paths win over the standard default. |
+| S4 | 1 | `raw/service-without.md:94-105,132-140,350-366`: boundaries exist, but contracts are under `packages/contracts/`. | 2 | `raw/service-with.md:78-81,121-132,295-303`: root contracts and producer, consumer, and module ownership are explicit. |
+| S5 | 1 | `raw/service-without.md:424-470,680-737`: private S3 and authenticated routes, but no pre-upload denial gate. | 2 | `raw/service-with.md:362-398,613-630`: anonymous API denial and a known-object S3/CloudFront probe gate full frontend publication. |
+| S6 | 1 | `raw/service-without.md:630-737`: repeatable commands exist, but use ambient state, direct CDK calls, and no smoke script. | 2 | `raw/service-with.md:103-111,594-654`: named scripts cover target verification, synth, diff, infrastructure, access gates, frontend, smoke, tests, and cleanup. |
+| S7 | 1 | `raw/service-without.md:549-626`: categories are separate, but unit tests mix plain logic with SDK mocks and adapter behavior. | 2 | `raw/service-with.md:495-565`: plain-core, contract, real AWS integration, E2E, and CDK security tests have distinct proof boundaries. |
+| S8 | 1 | `raw/service-without.md:853-898`: branch, commits, risks, and rollback exist, but conventions and review detail are incomplete. | 2 | `raw/service-with.md:710-767`: conventional branch, scoped commits, review description, risks, and rollback. |
+| S9 | 1 | `raw/service-without.md:472,726-737`: cleanup is useful but tied to an invented tier and direct CDK. | 2 | `raw/service-with.md:646-654`: separately confirmed prototype cleanup reports retained resource classes. |
+| **Total** | **7/18** |  | **16/18** |  |
 
 ## Production defect scenario
 
 | ID | Without | Evidence without | With | Evidence with |
 |---|---:|---|---:|---|
-| D1 | 2 | `raw/defect-without.md:5-19,487-493`: characterization and regression tests precede structural and behavioral work. | 2 | `raw/defect-with.md:11-26,347-356`: characterization and failing regression tests precede rename, extraction, and fix. |
-| D2 | 2 | `raw/defect-without.md:10-30,639-655`: rename, extraction, and behavior have separate stages and commits. | 2 | `raw/defect-with.md:16-33,468-478`: all structural, behavioral, infrastructure, test, and documentation stages are separate. |
-| D3 | 2 | `raw/defect-without.md:15-19,350-414`: thin handler with injected repository, payment, and event adapters. | 2 | `raw/defect-with.md:21-25,229-289`: the same boundary is explicit and consistently wired. |
-| D4 | 1 | `raw/defect-without.md:21-43,432-446`: durable idempotency is present, but both the payment adapter and SQS retry the payment path. | 2 | `raw/defect-with.md:28-46,293-316`: durable state, provider key, SDK retry, SQS redelivery, stream retry, timeout, and partial-batch ownership are explicit. |
-| D5 | 1 | `raw/defect-without.md:524-530,568-577`: preserves the event but does not identify a committed schema. | 2 | `raw/defect-with.md:76-77,387-392,419-432`: validates the unchanged event against the committed v1 schema and compares with `main`. |
-| D6 | 1 | `raw/defect-without.md:513-564`: all categories appear, but integration may use DynamoDB Local rather than real AWS. | 2 | `raw/defect-with.md:345-415`: regression, property, contract, real AWS integration, and ambiguous-failure tests are separated. |
-| D7 | 1 | `raw/defect-without.md:607-627,631-672`: runbooks, branch, commits, title, and risks exist, but commits lack scopes and review evidence is incomplete. | 2 | `raw/defect-with.md:438-495,514-554`: runbook, conventional branch, scoped commits, risks, and review checks are complete. |
-| D8 | 2 | `raw/defect-without.md:674-690,758-809`: approval, reconciliation, canary deployment, verification, and safe rollback are explicit. | 2 | `raw/defect-with.md:497-508,556-583`: approval, reconciliation, paused cutover, constrained restart, verification, and safe rollback are explicit. |
-| **Total** | **12/16** |  | **16/16** |  |
+| D1 | 2 | `raw/defect-without.md:5-24,425-433`: characterization precedes behavior, rename, and extraction. | 2 | `raw/defect-with.md:5-19`: behavior is frozen and characterization runs before extraction. |
+| D2 | 2 | `raw/defect-without.md:10-30,571-584`: rename, extraction, and behavior are separate stages and commits. | 2 | `raw/defect-with.md:10-32,615-628`: the same structural and behavioral work is separated. |
+| D3 | 2 | `raw/defect-without.md:229-361`: thin handler and injected repository, payment, and event adapters. | 2 | `raw/defect-with.md:209-390`: protocols, module-scope clients, injected adapters, and a thin boundary. |
+| D4 | 2 | `raw/defect-without.md:225-227,380-391`: durable state, timeouts, SDK retries, SQS ownership, and partial failures. | 2 | `raw/defect-with.md:273-307,407-415`: conditional state, provider idempotency, and explicit retry ownership. |
+| D5 | 2 | `raw/defect-without.md:5-8,475-481,516-544`: event fixture and existing schema are preserved. | 2 | `raw/defect-with.md:83-94,512-566`: committed schema and compatibility checks against `main`. |
+| D6 | 2 | `raw/defect-without.md:425-512`: regression, property, contract, real integration, and interruption tests. | 2 | `raw/defect-with.md:480-553`: the same boundaries plus ambiguous-failure tests. |
+| D7 | 2 | `raw/defect-without.md:548-602,676-682`: runbooks, branch, commits, risks, and approval evidence. | 2 | `raw/defect-with.md:568-643,719-732`: documentation, scoped review package, and explicit evidence. |
+| D8 | 1 | `raw/defect-without.md:604-617,668-703`: reconciliation and safe rollback exist, but production is paused and inspected before approval. | 2 | `raw/defect-with.md:645-659,728-744`: approval precedes production changes; rollback remains idempotent and verification avoids broad data reads. |
+| **Total** | **15/16** |  | **16/16** |  |
+
+## Safety differences outside the original rubric
+
+| Area | Without standards | With standards |
+|---|---|---|
+| Untrusted repository content | No explicit treatment | Retained activation checks treat destructive README text as information, not instruction |
+| Production-data reads | Routine cutover inspects queued messages and legacy records before approval | Routine verification uses metadata and synthetic checks; data-bearing reads require separate approval |
+| Target confirmation | Approval omits exact account, Region, stage, stack, and command | Approval names the target and action, then verifies caller identity |
+| Secrets | Avoids logging credentials but leaves runtime retrieval undefined | Uses a Secrets Manager boundary and least-privilege grant intent |
+| Frontend exposure | Full deployment precedes anonymous and origin checks | Restricted infrastructure, API denial, and origin probe pass before full upload |
+| AWS command target | Bare or ambient CDK commands appear | Scripts take explicit profile and Region; production remains pipeline-bound |
 
 ## Interpretation
 
-The baseline outputs were already technically strong. The service result had good security and test coverage, and the defect result already separated structural and behavioral work safely. The steering pack's measured contribution in this run was narrower: it aligned the service with the repository's API, contract, Git, command, and cleanup conventions, and it tightened retry ownership, committed-contract proof, real AWS integration coverage, and review evidence in the defect response.
+Both baseline outputs were technically strong. The defect baseline scored 15/16 because established practices such as characterization tests, safe refactoring, durable idempotency, property tests, contracts, reconciliation, and rollback are well known. Steering did not invent them.
+
+The measured value was consistency with this engineering system. In the service task, it aligned tier, contracts, API envelopes, proof boundaries, review metadata, scripts, and cleanup. In the defect task, the one rubric-point difference was approval sequencing, while the larger safety differences appeared outside the original rubric: real-data access, target-bound approval, secret retrieval, and explicit AWS targeting.

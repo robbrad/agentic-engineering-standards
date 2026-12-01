@@ -10,7 +10,7 @@ The evidence bundle includes:
 - the synthetic AWS configuration;
 - SHA-256 hashes for every steered resource;
 - all four raw model outputs;
-- output hashes, sizes, timestamps, and exit codes;
+- output hashes, sizes, exit codes, and privacy normalizations;
 - a scoring rubric written before the final outputs were read;
 - a line-cited scoring ledger.
 

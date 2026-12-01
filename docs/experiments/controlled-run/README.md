@@ -1,35 +1,35 @@
-# Controlled local Kiro comparison
+# Controlled comparison for the safety release
 
-This rerun holds the execution surface, model, prompt, tools, MCP configuration, permissions, and workspace settings constant. Agent identity metadata differs by necessity; the only substantive context-input difference is the explicit instruction resources.
+This run holds the local execution surface, model, prompts, tools, MCP configuration, permissions, and workspace settings constant. Agent identity metadata differs by necessity; the only substantive context-input difference is the explicit instruction resources.
 
 ## Fixed inputs
 
-- Kiro CLI: recorded in `run-metadata.json`.
-- Model: `gpt-5.6-sol`.
-- Agent engine: V3.
-- Tools: none.
-- MCP servers: none.
-- Default-resource inheritance: disabled at workspace scope.
-- Global Kiro profile: isolated with an alternate empty `KIRO_HOME`; authentication state is not included.
-- Default workspace steering: absent.
-- Prompts: the files in `../prompts/`.
-- Synthetic AWS configuration: `config/aws-config.md`.
-- Exact steering snapshot used by the steered condition: `resources/`.
-- Steered resource hashes: `config/resource-manifest.json`.
-- Scoring criteria: `rubric.md`, written before reading outputs.
+- Kiro CLI 3.7.1
+- Model `gpt-5.6-sol`
+- V3 local headless execution
+- No tools or MCP servers
+- Default-resource inheritance disabled
+- Alternate empty `KIRO_HOME` to exclude personal global steering and settings
+- No default workspace `.kiro/steering` directory
+- Prompts under `../prompts/`
+- Predeclared rubric in `rubric.md`
 
-The two agent configurations use the same prompt, model, tool list, MCP configuration, and permissions. Their agent names differ, and Kiro's automatic upgrade records a different source fingerprint for each file. The only substantive context-input difference is `resources`:
+The unsteered agent has no resources. The steered agent explicitly loads the exact 17 generated standards plus the completed synthetic `aws-config.md` retained under `resources/`. `config/resource-manifest.json` records SHA-256 hashes for all 18 resources.
 
-- `unsteered-comparison.json` has no resources;
-- `steered-comparison.json` loads `comparison-resources/steering/**/*.md`.
+## Outputs and scoring
 
-## Outputs
+The four retained outputs are under `raw/`. `run-metadata.json` records hashes, sizes, exit codes, and narrow privacy normalizations. `ledger.md` cites exact line ranges for every score.
 
-The four retained outputs are stored under `raw/`. `ledger.md` cites their line ranges and records the predeclared rubric scores. `run-metadata.json` records hashes, sizes, timestamps, exit codes, and the narrow privacy and formatting normalizations applied before publication.
+| Task | Without standards | With standards |
+|---|---:|---:|
+| Serverless service delivery | 7/18 | 16/18 |
+| Production duplicate-payment defect | 15/16 | 16/16 |
+
+The rubric measures fit with these standards, not general model quality. The strong defect baseline is part of the result: established engineering methods were already present, while steering tightened approval sequencing and safety decisions specific to this engineering system.
 
 ## Limits
 
-- This remains one run per condition, not a statistical benchmark.
-- Loading every steering file as an explicit resource does not test Kiro's `auto` or `fileMatch` activation behavior.
+- One run per condition is not a statistical benchmark.
+- Loading every standard as an explicit resource does not test `auto` or `fileMatch` activation.
 - Model output varies between runs.
-- The rubric measures fit with these standards, so it does not measure general model quality or prove that another team's conventions are better or worse.
+- Two model-generated example account IDs were replaced with grouped zero placeholders before publication. Metadata records the original hashes.

@@ -600,8 +600,8 @@ def verify_evidence() -> list[str]:
             encoding="utf-8"
         )
     )
-    if not isinstance(resource_manifest, list) or len(resource_manifest) != 17:
-        errors.append("controlled-run resource manifest must contain 17 files")
+    if not isinstance(resource_manifest, list) or len(resource_manifest) != 18:
+        errors.append("controlled-run resource manifest must contain 18 files")
     else:
         for item in resource_manifest:
             if not isinstance(item, dict):
@@ -618,7 +618,7 @@ def verify_evidence() -> list[str]:
                 errors.append(f"controlled-run resource hash differs: {name}")
 
     article = ARTICLE.read_text(encoding="utf-8")
-    for required in ("7/18", "15/18", "12/16", "16/16", "Kiro CLI 3.7.1"):
+    for required in ("7/18", "16/18", "15/16", "16/16", "Kiro CLI 3.7.1"):
         if required not in article:
             errors.append(f"article is missing controlled-run result: {required}")
     return errors

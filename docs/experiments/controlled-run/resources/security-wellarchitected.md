@@ -7,9 +7,10 @@ inclusion: always
 Security is part of every design decision. The baseline below applies at every tier, demos included; project-tiers.md says what production adds.
 
 ## Baseline for every tier
-- Authentication uses Amazon Cognito, IAM, or IAM Identity Center; never custom auth. Every API Gateway route has an authorizer (Cognito, IAM, or Lambda) unless it's deliberately public, and public routes are listed in the README.
+- Authentication uses Amazon Cognito, IAM, or IAM Identity Center. Never build credential storage, password handling, or token issuance. Every API Gateway route has an authorizer unless it is deliberately public, and public routes are listed in the README. A Lambda authorizer verifies tokens from an approved issuer with a maintained library; it does not invent a new authentication scheme.
+- Authentication proves who the caller is; it does not prove that they may act on a specific resource. Authorize each resource operation against the identity from the authorizer context, never an identity supplied in the path, query, or body. Prove it with a test in which one caller requests another caller's resource and is refused. Return 404 when the caller should not learn that the resource exists.
 - IAM follows least privilege: grant access with CDK `grant*` methods, scope policies to specific resource ARNs, and avoid `*` actions. Services talk to each other through IAM roles; access keys never appear in code or configuration.
-- Secrets live in Secrets Manager or SSM Parameter Store (`SecureString`), never in code or committed files.
+- Secrets live in Secrets Manager or SSM Parameter Store (`SecureString`), never in code or committed files. A secret value also stays out of CDK props, context, outputs, and function environment variables because anyone who can read the template or function configuration can read it there. The user sets the value in the secret store outside CloudFormation, or the service generates it there. Code receives the secret's name or ARN and reads the value at runtime under a role scoped to that secret.
 - Data in transit uses HTTPS with TLS 1.2 or later; no plain HTTP endpoints.
 - Data at rest keeps service default encryption on (S3 and DynamoDB encrypt by default). Production may need customer-managed KMS keys (project-tiers.md).
 - Every S3 bucket blocks public access. Serve web content through CloudFront with origin access control (`S3BucketOrigin.withOriginAccessControl`), not S3 website hosting, public buckets, or the deprecated `S3Origin` with an origin access identity.

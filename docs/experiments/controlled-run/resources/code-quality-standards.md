@@ -9,11 +9,11 @@ Run the checks that apply while you work, not only at the end, because a failure
 - Build or compile.
 - The project's configured linters, formatters, and type checkers (typically `ruff check`, `ruff format`, and `mypy` or `pyright` for Python; `eslint`, `prettier`, and `tsc --noEmit` for TypeScript). Run the formatter only on files you changed, and don't introduce one to an existing project unasked.
 - Tests for the code you touched. New behavior gets tests, and a bug fix starts with a test that fails without the fix.
-- Infrastructure changes: `cdk synth` (which runs cdk-nag) and `cdk diff`. Deploying needs the user's go-ahead (tech-stack.md).
+- Infrastructure changes: `cdk synth` (which runs cdk-nag) and `cdk diff`. Deploying needs the user's confirmation (`agent-safety.md`).
 - API changes: check request and response shapes against the contract.
 - Production-tier, internet-facing code: also run a security scanner (ruff's `S` rules, Semgrep).
 
-Tests verify the solution; they don't define it. Never weaken, skip, or delete a test, or special-case inputs, to make it pass. If a test looks wrong, say so. If you couldn't run a check because of missing dependencies, credentials, or environment, say which one and why.
+Tests verify the solution; they don't define it. Never weaken, skip, or delete a test, or special-case inputs, to make it pass. If a test looks wrong, say so. The same applies to other checks: do not silence a linter, type checker, or cdk-nag rule to get a clean run. A justified suppression covers one rule in one place, states the reason beside it, and appears in your report. If you couldn't run a check because of missing dependencies, credentials, or environment, say which one and why.
 
 ## Errors and resilience
 - Handle an error where you can do something useful with it: translate it, retry it, or add context. Let everything else propagate to one top-level handler that logs it and returns a proper response.
@@ -30,11 +30,11 @@ Tests verify the solution; they don't define it. Never weaken, skip, or delete a
 - Finish each unit of work (request, message, job) with one summary entry: outcome, latency, the dependencies called with their latency and status, and the request ID. Powertools `inject_lambda_context` adds the request ID; propagate trace IDs to downstream calls.
 - Keep client errors (bad input, 4xx) distinguishable from server errors (bugs and dependency failures, 5xx) in logs and metrics.
 - Levels: DEBUG for development detail, INFO for significant events, WARNING for recoverable problems, ERROR for failures that need attention.
-- Never log secrets, tokens, or personal data. Add fields deliberately rather than logging whole payloads.
+- Never log secrets, tokens, or personal data. Add fields deliberately rather than logging whole payloads. Traces count as logs here: do not let a tracer capture request or response bodies that carry those values.
 
 ## Configuration
-- Runtime configuration comes from environment variables, validated at startup so a missing value fails fast with a clear message: Pydantic `BaseSettings` in Python, `zod` in TypeScript.
-- Secrets come from Secrets Manager or SSM Parameter Store, never from code or committed files.
+- Runtime configuration comes from environment variables, validated at startup so a missing value fails fast with a clear message: a `pydantic-settings` `BaseSettings` model in Python, `zod` in TypeScript.
+- Secrets come from Secrets Manager or SSM Parameter Store, never from code or committed files. An environment variable carries the secret's name or ARN, never its value (`security-wellarchitected.md`).
 - Keep a `.env.example` that lists every variable with a description.
 
 ## Dependencies
@@ -55,4 +55,4 @@ How much to add depends on the project tier (project-tiers.md).
 
 ## Event handlers
 - Make handlers for asynchronous and queue-triggered events idempotent, because events can arrive more than once (Powertools Idempotency).
-- Use partial batch responses for SQS, Kinesis, and DynamoDB Streams so one bad record doesn't fail the whole batch (Powertools Batch).
+- Use partial batch responses for SQS, Kinesis, and DynamoDB Streams so one bad record does not force the default whole-batch retry behavior (Powertools Batch). The event source mapping must opt in with the service's partial-failure response type, `ReportBatchItemFailures`; otherwise Lambda ignores the response and applies its default batch semantics. For SQS, prove the wiring with a test in which one failed record is retried while successful records are not. For ordered streams, prove where processing stops and which failed or unprocessed records are retried.
