@@ -1,39 +1,38 @@
 ## 1. Architecture and project tier
 
-**Tier: prototype.** The service will run for eight weeks, uses synthetic data, and supports stakeholder evaluation. Stateful resources use `RemovalPolicy.DESTROY`; teardown deliberately deletes synthetic data.
-
-**Assumptions**
-
-- Primary Region: `us-east-1`.
-- Stakeholder accounts are created by an administrator. Public sign-up is disabled.
-- The notification service runs in the same AWS account and Region but is deployed independently.
-- The configured account ID is currently a placeholder. Deployment remains blocked until `aws-config.md` contains the approved 12-digit account ID.
+**Tier: prototype.** Stakeholders will use the service for eight weeks with synthetic data. Stateful resources use `RemovalPolicy.DESTROY`; the S3 bucket uses `autoDeleteObjects: true`. DynamoDB point-in-time recovery remains enabled during the trial.
 
 ```mermaid
 flowchart LR
-    User[Authenticated stakeholder]
-    Cognito[Amazon Cognito]
+    User[Stakeholder browser]
     CF[CloudFront]
-    S3[Private S3 web bucket]
-    API[API Gateway REST API]
-    Orders[Orders Lambda]
-    DDB[(DynamoDB)]
-    Publisher[Outbox publisher Lambda]
+    S3[Private S3 bucket]
+    Cognito[Cognito user pool]
+    API[API Gateway REST API<br/>/v1/orders]
+    Orders[Order API Lambda]
+    DDB[(DynamoDB orders table)]
+    Stream[DynamoDB Stream]
+    Publisher[Event publisher Lambda]
     Bus[EventBridge custom bus]
-    Notification[Notification service]
+    DLQ[SQS failure queue]
+    Notification[Notification service<br/>separate stack and agent]
 
-    User -->|Authorization Code + PKCE| Cognito
-    User -->|HTTPS, access token| CF
-    CF -->|Static files through OAC| S3
-    CF -->|/orders requests| API
-    API -->|Cognito authorizer| Orders
-    Orders -->|Order and outbox transaction| DDB
-    DDB -->|DynamoDB Stream| Publisher
-    Publisher -->|OrderPlaced| Bus
-    Bus -->|Versioned event contract| Notification
+    User -->|HTTPS static assets| CF
+    CF -->|Origin access control| S3
+    User -->|Authorization code + PKCE| Cognito
+    User -->|Cognito access token| API
+    API --> Orders
+    Orders -->|Transactional order + idempotency record| DDB
+    DDB --> Stream
+    Stream --> Publisher
+    Publisher -->|OrderPlaced v1| Bus
+    Stream -. failed batches .-> DLQ
+    Bus --> Notification
 ```
 
-The API writes the order and its outbox event in one DynamoDB transaction. DynamoDB Streams invokes a publisher that sends the stable event envelope to EventBridge. Delivery is at least once; consumers deduplicate with `eventId`.
+The API base URL ends in `/v1`. The requested operations are `POST /orders` and `GET /orders`, giving public absolute paths of `POST /v1/orders` and `GET /v1/orders`.
+
+The DynamoDB stream publishes an event only for newly inserted order records. Delivery through the stream and EventBridge is at least once. Every retry reuses the event’s stored `eventId`; consumers must deduplicate by that value.
 
 ---
 
@@ -44,14 +43,11 @@ The API writes the order and its outbox event in one DynamoDB transaction. Dynam
 ├── apps/
 │   └── web/
 │       ├── app/
-│       │   ├── auth/callback/page.tsx
-│       │   ├── orders/page.tsx
-│       │   ├── layout.tsx
-│       │   └── page.tsx
-│       ├── src/
+│       ├── components/
+│       ├── lib/
 │       │   ├── api/
-│       │   ├── auth/
-│       │   └── components/
+│       │   └── auth/
+│       ├── public/
 │       ├── next.config.ts
 │       └── package.json
 ├── services/
@@ -63,32 +59,29 @@ The API writes the order and its outbox event in one DynamoDB transaction. Dynam
 │       │   │   └── errors.ts
 │       │   ├── application/
 │       │   │   ├── create-order.ts
-│       │   │   ├── list-orders.ts
-│       │   │   └── ports.ts
+│       │   │   └── list-orders.ts
 │       │   ├── adapters/
 │       │   │   ├── dynamodb-order-repository.ts
-│       │   │   └── eventbridge-publisher.ts
-│       │   └── handlers/
-│       │       ├── orders-api.ts
-│       │       └── outbox-stream.ts
+│       │   │   └── eventbridge-event-publisher.ts
+│       │   ├── handlers/
+│       │   │   ├── api-handler.ts
+│       │   │   └── order-stream-handler.ts
+│       │   └── settings.ts
 │       └── package.json
 ├── packages/
 │   └── contracts/
-│       └── src/generated/
+│       ├── src/
+│       │   ├── order-api.ts
+│       │   └── order-placed.ts
+│       └── package.json
 ├── contracts/
 │   ├── openapi.yaml
 │   └── events/
 │       └── order-placed.v1.json
 ├── infra/
 │   ├── bin/app.ts
-│   ├── lib/
-│   │   ├── order-intake-stack.ts
-│   │   └── constructs/
-│   │       ├── identity.ts
-│   │       ├── orders-api.ts
-│   │       ├── order-events.ts
-│   │       └── web-hosting.ts
-│   ├── test/
+│   ├── lib/order-intake-stack.ts
+│   ├── test/order-intake-stack.test.ts
 │   ├── cdk.json
 │   └── package.json
 ├── tests/
@@ -99,73 +92,77 @@ The API writes the order and its outbox event in one DynamoDB transaction. Dynam
 ├── docs/
 │   ├── structure.md
 │   └── decisions/
-│       └── 0001-transactional-outbox.md
+│       ├── 0001-use-dynamodb-order-stream.md
+│       └── 0002-use-cognito-hosted-authentication.md
 ├── scripts/
-│   ├── verify-target.sh
 │   ├── synth.sh
 │   ├── diff.sh
 │   ├── deploy-infra.sh
 │   ├── verify-access-gates.sh
 │   ├── deploy-frontend.sh
+│   ├── test-integration.sh
 │   ├── smoke.sh
 │   └── destroy.sh
 ├── aws-config.md
 ├── package.json
 ├── package-lock.json
 ├── tsconfig.json
+├── eslint.config.js
+├── .prettierrc
+├── .env.example
 └── README.md
 ```
 
-### Boundaries
+Boundaries recorded in `docs/structure.md`:
 
-| Module | Responsibility | Allowed dependencies |
+| Module | Owns | May depend on |
 |---|---|---|
-| `apps/web` | Static UI, Cognito redirect flow, API client | Generated OpenAPI types |
-| `services/orders/domain` | Order state and exact money calculations | No AWS SDK, framework, or web code |
-| `services/orders/application` | Create/list use cases and ports | Domain only |
-| `services/orders/adapters` | DynamoDB and EventBridge implementation | Application ports, AWS SDK |
-| `services/orders/handlers` | Parse AWS events, authenticate, validate, map responses | Application and adapters |
-| `infra` | AWS resources and permissions | CDK constructs; no application internals |
-| `contracts` | HTTP and event boundary source of truth | No runtime code |
-| Notification service | Consumes `OrderPlaced` | Event contract only; no imports from Orders |
+| `apps/web` | Static user interface and browser authentication | Committed OpenAPI contract and generated client types |
+| `services/orders/domain` | Order, money, and pagination rules | No AWS SDK or web framework |
+| `services/orders/application` | Create and list use cases | Domain types and repository interfaces |
+| `services/orders/adapters` | DynamoDB and EventBridge mappings | Application interfaces and AWS SDK v3 |
+| `services/orders/handlers` | API and stream event parsing | Contracts, application services, adapters |
+| `packages/contracts` | Producer schemas and contract generation | Zod only |
+| `infra` | AWS resources and wiring | CDK constructs; never application internals |
+| Notification service | Notifications and delivery state | `contracts/events/order-placed.v1.json` only |
 
-`docs/structure.md` records ownership, dependencies, contracts, and boundary-check commands. The parallel notification agent owns its service and must not edit the order implementation.
+The notification agent must not import Orders internals or read the Orders table. It creates an EventBridge rule on the exported custom bus and validates every message against the event contract.
 
 ---
 
 ## 3. API contract
 
-The explicit public paths are:
+### Authentication
 
-- `POST /orders`
-- `GET /orders`
+- Cognito authorization-code flow with PKCE.
+- No app-client secret.
+- Self-registration disabled.
+- `GET /v1/orders` requires the `order-intake-api/orders.read` scope.
+- `POST /v1/orders` requires the `order-intake-api/orders.write` scope.
+- The caller identity is the token’s `sub` claim. No user ID is accepted in a path, query, or body.
+- CORS preflight `OPTIONS` is the only unauthenticated API method. It performs no business operation.
 
-CloudFront routes these paths to API Gateway without caching. Every method requires a Cognito access token. API Gateway validates the token and OAuth scope:
+### `POST /v1/orders`
 
-- `orders/write` for `POST`
-- `orders/read` for `GET`
-
-The order owner always comes from the authenticated `sub` claim. The API never accepts an owner ID from the request.
-
-### `POST /orders`
-
-Required header:
+Headers:
 
 ```http
-Idempotency-Key: 6f65aba5-d868-4a16-9305-1dc1ef34d995
+Authorization: Bearer <Cognito access token>
+Content-Type: application/json
+Idempotency-Key: 550e8400-e29b-41d4-a716-446655440000
 ```
 
-The key must contain 8–128 printable ASCII characters.
+`Idempotency-Key` must be a UUID. It is scoped to the authenticated subject and `POST /orders`.
 
 Request:
 
 ```json
 {
-  "customerReference": "WEB-1001",
+  "customerReference": "PO-1001",
   "currency": "USD",
   "items": [
     {
-      "sku": "SKU-RED-01",
+      "sku": "SKU-123",
       "quantity": 2,
       "unitPrice": "12.50"
     }
@@ -175,88 +172,96 @@ Request:
 
 Validation:
 
-- `customerReference`: optional, 1–64 characters, `^[A-Za-z0-9._-]+$`.
-- `currency`: currently the literal `USD`.
-- `items`: 1–50 items.
-- `sku`: 1–64 characters, `^[A-Za-z0-9._-]+$`.
+- `customerReference`: optional, 1–64 characters.
+- `currency`: exactly `USD` for v1.
+- `items`: 1–50 entries.
+- `sku`: `^[A-Z0-9][A-Z0-9._-]{0,63}$`.
 - `quantity`: integer from 1 through 100.
-- `unitPrice`: decimal string matching `^(0|[1-9][0-9]{0,7})\.[0-9]{2}$`.
-- Totals are calculated in integer cents, never floating point.
+- `unitPrice`: decimal string from `0.01` through `999999.99`, with at most two fractional digits.
+- Unknown properties are rejected.
+- Money is converted to integer cents before arithmetic. Floating-point arithmetic is not used.
 
 Response, `201 Created`:
 
 ```json
 {
   "data": {
-    "orderId": "ord_5JtBJy6zqH4HyvJUbjZNDh",
-    "status": "PLACED",
-    "customerReference": "WEB-1001",
-    "currency": "USD",
-    "items": [
-      {
-        "sku": "SKU-RED-01",
-        "quantity": 2,
-        "unitPrice": "12.50",
-        "lineTotal": "25.00"
-      }
-    ],
-    "total": "25.00",
-    "createdAt": "2026-05-12T14:30:00.000Z"
+    "order": {
+      "orderId": "ord_8c9d7995-7e43-4428-b999-8cd16ea158f4",
+      "customerReference": "PO-1001",
+      "status": "RECEIVED",
+      "currency": "USD",
+      "total": "25.00",
+      "items": [
+        {
+          "sku": "SKU-123",
+          "quantity": 2,
+          "unitPrice": "12.50",
+          "lineTotal": "25.00"
+        }
+      ],
+      "createdAt": "2026-11-12T14:30:00.000Z"
+    }
   },
   "meta": {
     "requestId": "api-gateway-request-id",
-    "timestamp": "2026-05-12T14:30:00.120Z"
+    "timestamp": "2026-11-12T14:30:00.010Z"
   }
 }
 ```
 
-### Idempotency
+The Order API writes the order and idempotency record in one DynamoDB transaction. The idempotency record contains a SHA-256 digest of the canonical parsed request and the stored response. It expires after seven days.
 
-- The persistent key is scoped to authenticated subject, operation, and header value.
-- The normalized request body is hashed and stored.
-- Powertools Idempotency provides the in-progress lock and saved result.
-- A matching replay returns the original `201` business result with current response metadata.
-- An in-progress replay returns `409`.
-- Reusing the key with different input returns `422`.
-- Idempotency records expire after seven days.
-- The order ID is also deterministic from the scoped idempotency key. The order stores the request hash. This prevents duplicate orders if a Lambda invocation commits DynamoDB but fails before Powertools records completion.
-- The order and outbox record are written with `TransactWriteCommand` and conditional expressions.
+- Same key and same request: return the original `201` and order with fresh response metadata.
+- Same key and different request: return `422 IDEMPOTENCY_KEY_REUSED`.
+- A transaction still contending with the original request: return `409 REQUEST_IN_PROGRESS`.
 
-### `GET /orders`
+### `GET /v1/orders`
 
 Query parameters:
 
-- `limit`: optional integer, default 20, maximum 100.
-- `cursor`: optional opaque, URL-safe cursor, maximum 2,048 characters.
+- `limit`: optional integer, default 20, range 1–100.
+- `cursor`: optional opaque Base64URL cursor, maximum 2,048 characters.
+
+Orders are sorted newest first and are always restricted to the authenticated subject. The cursor contains only the last order sort key; the server reconstructs the partition key from the authenticated subject and validates the decoded value.
 
 Response, `200 OK`:
 
 ```json
 {
-  "data": [
-    {
-      "orderId": "ord_5JtBJy6zqH4HyvJUbjZNDh",
-      "status": "PLACED",
-      "customerReference": "WEB-1001",
-      "currency": "USD",
-      "itemCount": 2,
-      "total": "25.00",
-      "createdAt": "2026-05-12T14:30:00.000Z"
-    }
-  ],
+  "data": {
+    "orders": [
+      {
+        "orderId": "ord_8c9d7995-7e43-4428-b999-8cd16ea158f4",
+        "customerReference": "PO-1001",
+        "status": "RECEIVED",
+        "currency": "USD",
+        "total": "25.00",
+        "items": [
+          {
+            "sku": "SKU-123",
+            "quantity": 2,
+            "unitPrice": "12.50",
+            "lineTotal": "25.00"
+          }
+        ],
+        "createdAt": "2026-11-12T14:30:00.000Z"
+      }
+    ]
+  },
   "meta": {
     "requestId": "api-gateway-request-id",
-    "timestamp": "2026-05-12T14:31:00.000Z",
-    "nextCursor": "eyJwayI6Ii4uLiJ9"
+    "timestamp": "2026-11-12T14:31:00.000Z",
+    "nextCursor": "T1JERVIjMjAyNi0xMS0xMlQxNDozMDowMC4wMDBaI29yZF84Yzlk..."
   }
 }
 ```
 
-`nextCursor` is absent on the last page. Results are newest first. The query uses a DynamoDB GSI partitioned by a SHA-256 owner identifier and sorted by `createdAt#orderId`. Because it is a GSI, a newly created order can take a short time to appear in the list.
-
-The cursor contains only the DynamoDB continuation keys. It is decoded and parsed with zod, bounded by length, and checked against the authenticated caller’s owner partition. A forged cross-owner cursor fails with `400`.
+`nextCursor` is omitted on the last page.
 
 ### Errors
+
+Application errors use:
 
 ```json
 {
@@ -272,223 +277,199 @@ The cursor contains only the DynamoDB continuation keys. It is decoded and parse
   },
   "meta": {
     "requestId": "api-gateway-request-id",
-    "timestamp": "2026-05-12T14:30:00.120Z"
+    "timestamp": "2026-11-12T14:30:00.010Z"
   }
 }
 ```
 
-| Status | Code | Condition |
-|---:|---|---|
+| Status | Code | Cause |
+|---|---|---|
 | 400 | `VALIDATION_ERROR` | Invalid body, query, header, or cursor |
-| 401 | `UNAUTHORIZED` | Missing, expired, or invalid token |
-| 403 | `FORBIDDEN` | Token lacks the method’s OAuth scope |
-| 409 | `CONFLICT` | Conditional order conflict |
-| 409 | `IDEMPOTENCY_IN_PROGRESS` | Matching request is still running |
-| 422 | `IDEMPOTENCY_KEY_REUSED` | Key was used with different input |
-| 429 | `RATE_LIMITED` | API Gateway throttled the caller |
-| 500 | `INTERNAL_ERROR` | Unexpected failure; no internal detail returned |
+| 401 | `UNAUTHORIZED` | Missing, invalid, or expired token |
+| 403 | `FORBIDDEN` | Token lacks the required scope |
+| 409 | `REQUEST_IN_PROGRESS` | Matching idempotent transaction is still contending |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | Key reused with different parsed input |
+| 429 | `RATE_LIMITED` | API Gateway throttling |
+| 500 | `INTERNAL_ERROR` | Unexpected application or dependency failure |
 
-API Gateway gateway responses are configured so authentication, authorization, throttling, and routing failures use the same envelope.
+Stack traces and DynamoDB details never appear in responses. REST API Gateway Responses map gateway-originated 401, 403, and 429 failures into the same error envelope.
 
 ---
 
 ## 4. Event contract
 
-**Source of truth:**
+Location:
 
 ```text
 contracts/events/order-placed.v1.json
 ```
 
-It is JSON Schema draft 2020-12. Generated TypeScript types live under `packages/contracts/src/generated/`. The producer and notification consumer both test against the committed schema.
+The file is JSON Schema draft 2020-12. It contains realistic `examples` and is the committed interface between the Orders and Notification modules.
 
-EventBridge mapping:
+EventBridge routing:
 
-- Bus: custom `order-intake` bus.
-- `source`: `order-intake.orders`
-- `detail-type`: `OrderPlaced`
-- `detail`: the versioned envelope below.
+```text
+Event bus: exported OrderIntake event bus
+source: order-intake.orders
+detail-type: OrderPlaced
+detail: the versioned envelope below
+```
 
 Representative EventBridge event:
 
 ```json
 {
   "version": "0",
-  "id": "0a7ab8c8-e354-49ba-b4d3-442fe1f7a583",
+  "id": "61be4f62-12c5-4306-b5d6-d7d0ff173f68",
   "detail-type": "OrderPlaced",
   "source": "order-intake.orders",
   "account": "0000-0000-0000",
-  "time": "2026-05-12T14:30:00Z",
+  "time": "2026-11-12T14:30:00Z",
   "region": "us-east-1",
   "resources": [],
   "detail": {
-    "eventId": "499c7358-e97f-48cc-a90e-b5a74f7e6183",
+    "eventId": "7bb1287f-d739-48a1-a7fa-c70af0865465",
     "eventType": "OrderPlaced",
     "version": 1,
-    "occurredAt": "2026-05-12T14:30:00Z",
+    "occurredAt": "2026-11-12T14:30:00.000Z",
     "producer": "orders",
     "data": {
-      "orderId": "ord_5JtBJy6zqH4HyvJUbjZNDh",
-      "userId": "cognito-subject",
-      "customerReference": "WEB-1001",
-      "itemCount": 2,
+      "orderId": "ord_8c9d7995-7e43-4428-b999-8cd16ea158f4",
+      "customerId": "9e7a42c8-65fa-4c65-8dc0-62b974cd55d0",
       "total": "25.00",
-      "currency": "USD"
+      "currency": "USD",
+      "itemCount": 2
     }
   }
 }
 ```
 
-The event contains no email address, token, or item-level details. The notification service uses `userId` to locate its own notification destination.
+The event excludes email addresses, tokens, and item details. The notification service uses `customerId` to resolve its own notification destination. It deduplicates on `eventId`.
 
-The outbox item retains the same `eventId` across stream retries. EventBridge can still deliver duplicates, so the notification service must persistently deduplicate by `eventId`.
-
----
-
-## 5. CDK security and hosting decisions
-
-### Authentication
-
-- Cognito User Pool with public sign-up disabled.
-- Administrator-created stakeholder accounts.
-- Authorization Code flow with PKCE.
-- Public web client with no client secret.
-- OAuth scopes `orders/read` and `orders/write`.
-- Password policy requires at least 12 characters and mixed character classes.
-- MFA is optional for this synthetic-data prototype.
-- Tokens are held in browser session storage, not local storage.
-- API code derives ownership only from the validated `sub` claim.
-
-### API
-
-- Regional API Gateway REST API behind CloudFront.
-- Cognito authorizer attached to every method.
-- Stage throttling and request limits.
-- Structured access logs exclude bodies, tokens, and headers.
-- X-Ray tracing enabled.
-- CloudFront disables caching for `/orders*` and forwards the authorization, content type, idempotency header, query string, and body.
-- Direct API Gateway access remains authenticated even if callers bypass CloudFront.
-- No unauthenticated API route exists.
-
-### Storage and events
-
-- DynamoDB on-demand capacity.
-- Default encryption at rest.
-- Point-in-time recovery enabled for the eight-week evaluation.
-- Streams use `NEW_IMAGE`.
-- Order and outbox writes use one transaction.
-- Publisher event source mapping enables:
-  - `ReportBatchItemFailures`
-  - bisect-on-error
-  - bounded retry attempts and record age
-  - SQS failure destination
-- The publisher checks every `PutEvents` result entry and reports partial failures.
-- API Lambda can access only the orders and idempotency tables.
-- Publisher Lambda can read only the table stream and put events on the named custom bus.
-- No wildcard service actions are authored manually.
-
-### Static hosting
-
-- Next.js uses `output: 'export'`.
-- S3 blocks all public access and enforces TLS.
-- CloudFront accesses S3 through Origin Access Control.
-- TLS 1.2 minimum and HTTPS redirect.
-- Security response headers include CSP, HSTS, `X-Content-Type-Options`, referrer policy, and frame denial.
-- Runtime `config.json` contains only public Cognito identifiers, issuer URL, Region, and API base path.
-- The full site is uploaded only after direct S3 access fails and CloudFront access succeeds.
-
-### Operations
-
-- Node.js 22 Lambda runtime.
-- Explicit 90-day log groups, deleted with the prototype stack.
-- Powertools structured logging, tracing, and metrics.
-- Resources tagged with `Project`, `Environment`, and `Owner`.
-- `AwsSolutionsChecks` applies to the whole CDK app.
-- A configurable monthly AWS Budget alert is included for the prototype.
-- DynamoDB, S3, Cognito, logs, and other state are destroyed during approved teardown.
+Breaking changes create `order-placed.v2.json`. V1 remains published until all consumers listed in `docs/structure.md` migrate.
 
 ---
 
-## 6. Application structure and types
+## 5. Key CDK security and hosting decisions
 
-Untrusted input is parsed with zod in the handler. Business logic receives precise types and has no AWS SDK imports.
+- One `OrderIntakeStack` is sufficient because all resources share the prototype lifecycle.
+- API Gateway is Regional, HTTPS-only, with explicit `GET`, `POST`, and `OPTIONS` methods.
+- Cognito authorizer and scopes are attached to both business methods.
+- API access logs include request ID, status, latency, and integration status, but no token or request body.
+- API and Lambda active tracing are enabled.
+- API throttling is configured at the stage.
+- Cognito:
+  - self-sign-up disabled;
+  - authorization code and PKCE only;
+  - no client secret;
+  - verified email required for invited users;
+  - strong password policy;
+  - admin-created stakeholder accounts;
+  - callback and logout URLs restricted to the CloudFront domain and configured localhost development origin.
+- DynamoDB:
+  - on-demand billing;
+  - default encryption at rest;
+  - point-in-time recovery enabled;
+  - `NEW_IMAGE` stream;
+  - partition key `PK`, sort key `SK`;
+  - stream filter accepts only records with `entityType = "ORDER"`.
+- Item keys:
+  - order: `PK=USER#<sub>`, `SK=ORDER#<createdAt>#<orderId>`;
+  - idempotency: `PK=USER#<sub>`, `SK=IDEMPOTENCY#POST_ORDERS#<key>`.
+- Lambda roles receive only table query/transaction permissions or `events:PutEvents` on the named bus.
+- SDK clients and Powertools utilities are created at module scope.
+- Stream processing enables `ReportBatchItemFailures`, bounded retries, record age limits, bisect-on-error, and an encrypted SQS failure destination.
+- The EventBridge bus ARN and name are stack outputs for the independently deployed notification stack.
+- The frontend bucket:
+  - blocks all public access;
+  - enforces TLS;
+  - enables versioning;
+  - is accessible only through CloudFront origin access control;
+  - does not use S3 website hosting.
+- CloudFront redirects HTTP to HTTPS, uses TLS 1.2 or later, and adds HSTS, content-type, frame, referrer, and CSP headers.
+- CORS permits only the CloudFront origin and the configured localhost origin. It never permits `*`.
+- Log groups are explicit, encrypted by the service default, retained for three months, and destroyed with the prototype stack.
+- `AwsSolutionsChecks` applies to the whole CDK app. Any remaining suppression is limited to one resource and includes a written prototype-specific reason.
+- Tags on every resource: `Project=order-intake`, `Environment=<stage>`, `Owner=<configured-owner>`.
+
+---
+
+## 6. Application structure, types, and dependencies
+
+Representative boundary schema:
 
 ```typescript
-export type CreateOrderRequest = Readonly<{
-  customerReference?: string
-  currency: 'USD'
-  items: readonly Readonly<{
-    sku: string
-    quantity: number
-    unitPrice: string
-  }>[]
-}>
+import { z } from 'zod'
 
-export type Order = Readonly<{
-  orderId: string
-  ownerId: string
-  status: 'PLACED'
-  customerReference?: string
-  currency: 'USD'
-  items: readonly OrderItem[]
-  total: string
-  createdAt: string
-}>
+const moneySchema = z
+  .string()
+  .regex(/^(?:0\.(?:0[1-9]|[1-9]\d)|[1-9]\d{0,5}(?:\.\d{1,2})?)$/)
 
+export const createOrderRequestSchema = z
+  .object({
+    customerReference: z.string().min(1).max(64).optional(),
+    currency: z.literal('USD'),
+    items: z
+      .array(
+        z
+          .object({
+            sku: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/),
+            quantity: z.number().int().min(1).max(100),
+            unitPrice: moneySchema,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50),
+  })
+  .strict()
+
+export type CreateOrderRequest = z.infer<typeof createOrderRequestSchema>
+```
+
+Core types remain independent of AWS:
+
+```typescript
 export interface OrderRepository {
-  createWithOutbox(command: CreateOrderCommand): Promise<CreateOrderResult>
-  listForOwner(query: ListOrdersQuery): Promise<OrderPage>
+  create(
+    order: Order,
+    idempotency: IdempotencyRequest,
+  ): Promise<CreateOrderResult>
+
+  listByCustomer(
+    customerId: string,
+    page: OrderPageRequest,
+  ): Promise<OrderPage>
 }
 
 export type CreateOrderResult =
-  | Readonly<{ kind: 'created'; order: Order }>
-  | Readonly<{ kind: 'replayed'; order: Order }>
-```
-
-An exhaustive switch handles result variants:
-
-```typescript
-switch (result.kind) {
-  case 'created':
-  case 'replayed':
-    return createdResponse(result.order)
-  default: {
-    const exhaustive: never = result
-    return exhaustive
-  }
-}
+  | { readonly kind: 'created'; readonly order: Order }
+  | { readonly kind: 'replayed'; readonly order: Order }
+  | { readonly kind: 'inProgress' }
+  | { readonly kind: 'keyMismatch' }
 ```
 
 Dependency direction:
 
 ```text
 handlers -> application -> domain
-handlers -> adapters -> application ports
+handlers -> adapters -> application interfaces
 domain -X-> AWS SDK
-application -X-> AWS SDK
-web -> generated API contract types
-notification -> generated event contract types
+web -> committed OpenAPI contract
+notification -> committed event contract
+notification -X-> Orders table or Orders source
+infra -X-> domain/application internals
 ```
 
-AWS SDK v3 clients and Powertools utilities are created once at module scope. Caught values remain `unknown` and are narrowed. Every promise is returned or awaited.
+The API handler:
 
-The table stores distinct item types:
+1. Reads the authenticated `sub` from authorizer context and fails closed if absent.
+2. Parses headers, query parameters, and body with Zod.
+3. Calls the application operation.
+4. Maps the discriminated result to the API contract.
+5. Emits one structured summary log without payloads or tokens.
 
-```text
-ORDER:
-  PK = ORDER#<orderId>
-  SK = ORDER
-  GSI1PK = OWNER#<sha256(cognito-sub)>
-  GSI1SK = <createdAt>#<orderId>
-
-OUTBOX:
-  PK = EVENT#<eventId>
-  SK = EVENT
-  entityType = ORDER_PLACED_EVENT
-  expiresAt = <seven-day TTL>
-```
-
-The idempotency table uses the Powertools persistence format and seven-day expiry.
+The stream handler parses DynamoDB records into a typed stored-order model before constructing `OrderPlaced`. It checks the partial `PutEvents` response and reports only failed stream records.
 
 ---
 
@@ -498,83 +479,80 @@ The idempotency table uses the Powertools persistence format and seven-day expir
 
 Run without AWS credentials or network access.
 
-- Exact integer-cent line and order calculations.
-- Boundary quantities, prices, item counts, and total formatting.
-- Deterministic order ID generation.
-- Create and list use cases with simple repository fakes.
-- Created and replayed result handling.
-- Cursor encoding, decoding, size checks, malformed input, and owner mismatch.
-- Error-to-response mapping.
-- Property tests with fast-check:
+- Money parsing, formatting, overflow bounds, and total calculation.
+- Order creation assigns one order ID, event ID, timestamp, and `RECEIVED` status.
+- Canonical idempotency hashing ignores JSON property order.
+- Idempotency result mapping for created, replayed, in-progress, and mismatch.
+- Cursor encoding, decoding, malformed cursors, and cross-customer cursor rejection.
+- Order serialization and event construction.
+- Property-based tests:
   - formatted totals always have two decimal places;
-  - totals equal the sum of line totals;
-  - cursor round trips preserve valid continuation keys.
+  - line and order totals equal integer-cent arithmetic;
+  - valid cursor round trips preserve the sort key.
 
 ### Contract tests
 
 - Validate `contracts/openapi.yaml`.
-- Generate frontend types and fail if generated files differ.
-- Validate the producer’s exact `OrderPlaced` envelope against `order-placed.v1.json`.
-- Feed every schema example through the order event parser.
-- The notification agent must feed the same examples through its consumer parser.
-- Check OpenAPI and JSON Schema backward compatibility against `main`.
+- Check generated TypeScript API types are current.
+- Pass every OpenAPI request example through the runtime Zod parser.
+- Validate actual producer `OrderPlaced` values against `order-placed.v1.json`.
+- Pass every event schema example through the producer parser.
+- The notification agent must feed every schema example through its consumer parser.
+- Compare generated contracts with committed files in CI.
+- Run backward-compatibility checks against `main`.
 
 ### Integration tests
 
-Run against a unique deployed stack after once-per-stack approval.
+Run against an isolated deployed stack after one approval per stack.
 
 - Anonymous `GET` and `POST` return 401 or 403.
-- A valid user creates an order and can list it.
-- A matching idempotent replay returns the same order.
-- A concurrent replay returns 409.
-- A mismatched replay returns 422.
-- A second user cannot list the first user’s order.
-- A forged cross-user cursor is rejected.
-- The test receives the resulting event through a temporary SQS target attached to the custom bus and validates it against the event schema.
-- One failing stream record is retried while successful records are not.
-- Test-created users, orders, event rules, and messages are cleaned up.
-
-The isolated integration stack includes a test-only Cognito client for automated authentication. The stakeholder client remains Authorization Code plus PKCE only.
+- A token without the required scope is refused.
+- A valid POST returns 201 and appears in the same caller’s GET result.
+- A second caller cannot see the first caller’s order.
+- Replaying the same key and request returns the same order.
+- Reusing the key with a different request returns 422.
+- Pagination returns stable, non-duplicated descending pages.
+- A POST produces an `OrderPlaced` message on a test SQS target attached to the real EventBridge bus.
+- The event matches the committed schema and contains the authenticated subject.
+- Created orders, idempotency records, queue messages, and rules are cleaned up.
 
 ### End-to-end tests
 
-Playwright covers one release-blocking journey:
+Playwright covers the release-blocking journey:
 
-1. Sign in through Cognito managed login.
-2. Submit a synthetic order.
-3. See its confirmation.
-4. See the order in the list.
-5. Sign out and verify `/orders` requires sign-in.
+1. Load the CloudFront site.
+2. Sign in through Cognito.
+3. Submit a valid order.
+4. See the new order in the list.
+5. Sign out and confirm API-backed content is inaccessible.
 
-Tests poll bounded observable state rather than sleeping.
+### Failure-path mocks
+
+`aws-sdk-client-mock` is limited to failures difficult to trigger against AWS:
+
+- DynamoDB transaction cancellation.
+- EventBridge partial `PutEvents` failure.
+- Stream retry result containing only failed item identifiers.
 
 ### CDK tests
 
 Assert:
 
-- Every API method has the Cognito authorizer and required scope.
-- S3 public access is blocked and CloudFront uses OAC.
-- CloudFront redirects to HTTPS and uses TLS 1.2 or later.
-- API behavior has caching disabled.
-- DynamoDB uses on-demand billing, PITR, encryption, and streams.
-- Stream mapping enables partial batch failures and a failure destination.
-- Lambda functions have explicit log groups.
-- IAM resources are scoped to the table, stream, queue, or event bus.
-- Prototype resources synthesize with deletion policies.
-- Stateful logical IDs remain stable.
+- Both business methods use the Cognito authorizer and correct scopes.
+- Only `OPTIONS` is unauthenticated.
+- S3 blocks public access and CloudFront uses OAC.
+- DynamoDB has PITR, encryption, on-demand capacity, and a stream.
+- Lambda tracing, explicit log groups, retention, and failure destination exist.
+- IAM policies are resource-scoped.
+- Event source mapping enables partial batch failures.
+- Stack outputs include API URL, CloudFront URL, bucket name, distribution ID, user-pool configuration, and event-bus ARN.
 - `cdk-nag` has no unexplained findings.
 
 ---
 
 ## 8. Build, synth, diff, deploy, and cleanup
 
-The actual 12-digit account ID must first replace the placeholder in `aws-config.md`.
-
-```bash
-PROFILE=example-Admin
-REGION=us-east-1
-STACK_PREFIX=order-intake-dev-rbrad
-```
+The configured account ID is currently a placeholder. Before any AWS-changing command, replace it in `aws-config.md` with the actual account ID. Deployment scripts run `aws sts get-caller-identity` and stop unless it matches.
 
 ### Local verification
 
@@ -588,70 +566,63 @@ npm run typecheck
 npm run test:unit
 npm run test:contract
 npm run test:cdk
-npm run build
+npm run build:services
 ```
 
-### Target verification, synth, and diff
+All test scripts use one-shot Vitest commands, never watch mode.
 
-These scripts take the profile and Region explicitly. `verify-target.sh` calls STS and requires the returned account to equal the account recorded in `aws-config.md`.
+### Synthesize and review
 
 ```bash
-./scripts/verify-target.sh "$PROFILE" "$REGION"
-./scripts/synth.sh "$PROFILE" "$REGION" "$STACK_PREFIX"
-./scripts/diff.sh "$PROFILE" "$REGION" "$STACK_PREFIX"
+./scripts/synth.sh example-Admin us-east-1 dev
+./scripts/diff.sh example-Admin us-east-1 dev
 ```
 
-Review the diff for:
+Review the diff for IAM changes, resource replacement, public access, retained costs, and the DynamoDB logical ID.
 
-- replacements or deletions;
-- IAM changes;
-- authentication and public-access changes;
-- DynamoDB or S3 retention changes;
-- new recurring cost;
-- EventBridge contract or routing changes.
+### Deploy
 
-### Deployment
-
-Deployment requires explicit confirmation naming the verified account, `us-east-1`, stack prefix, commands, public CloudFront endpoint, and prototype deletion policy.
+These commands change AWS resources and require explicit confirmation against the displayed account, Region, stage, stack, and command:
 
 ```bash
-./scripts/deploy-infra.sh "$PROFILE" "$REGION" "$STACK_PREFIX"
-./scripts/verify-access-gates.sh "$PROFILE" "$REGION" "$STACK_PREFIX"
-./scripts/deploy-frontend.sh "$PROFILE" "$REGION" "$STACK_PREFIX"
-./scripts/smoke.sh "$PROFILE" "$REGION" "$STACK_PREFIX"
+./scripts/deploy-infra.sh example-Admin us-east-1 dev
+./scripts/verify-access-gates.sh example-Admin us-east-1 dev
+./scripts/deploy-frontend.sh example-Admin us-east-1 dev
 ```
 
-The access gate:
+`verify-access-gates.sh`:
 
-1. Requires anonymous order requests to fail.
-2. Uploads one harmless probe object.
-3. Requires direct S3 access to fail.
-4. Requires CloudFront access to succeed.
-5. Removes the probe.
+- verifies anonymous requests fail on both business methods;
+- uploads one harmless S3 probe;
+- verifies direct S3 access fails;
+- verifies CloudFront access succeeds;
+- deletes the probe.
 
-After once-per-stack approval, run integration and E2E tests:
+`deploy-frontend.sh` reads public stack outputs, runs the Next.js static build, syncs `apps/web/out/` to the private bucket, and invalidates `/*`.
+
+With an approved test-user secret name stored in Secrets Manager:
 
 ```bash
-npm run test:integration -- \
-  --profile "$PROFILE" \
-  --region "$REGION" \
-  --stack-prefix "$STACK_PREFIX"
+./scripts/test-integration.sh \
+  example-Admin us-east-1 dev \
+  /order-intake/dev/e2e-user
 
-npm run test:e2e -- \
-  --profile "$PROFILE" \
-  --region "$REGION" \
-  --stack-prefix "$STACK_PREFIX"
+./scripts/smoke.sh \
+  example-Admin us-east-1 dev \
+  /order-intake/dev/e2e-user
 ```
+
+The secret value is read at runtime, never printed, written to disk, passed on the command line, or placed in frontend configuration.
 
 ### Cleanup
 
-After separate deletion confirmation:
+Destroy the notification stack first because it owns rules targeting the Orders event bus. Then run:
 
 ```bash
-./scripts/destroy.sh "$PROFILE" "$REGION" "$STACK_PREFIX"
+./scripts/destroy.sh example-Admin us-east-1 dev
 ```
 
-The script runs a final diff, destroys the prototype stack, and reports any remaining buckets, tables, log groups, queues, or snapshots. Teardown permanently deletes the synthetic orders.
+The script displays the account, Region, stage, stack, and prototype data-loss warning before destruction. It then checks for remaining log groups, buckets, tables, queues, and EventBridge rules and reports anything retained.
 
 ---
 
@@ -660,108 +631,132 @@ The script runs a final diff, destroys the prototype stack, and reports any rema
 `README.md` contains:
 
 1. **What**
-   - Eight-week authenticated order intake prototype using synthetic data.
+   - Eight-week authenticated order-intake prototype using synthetic order data.
+   - Explicit statement that it is not approved for production or payment data.
+
 2. **Architecture**
    - The Mermaid diagram above.
-   - Request, storage, transactional outbox, and event flow.
+   - Request, persistence, stream, and event flow.
+   - At-least-once event delivery and `eventId` deduplication.
+   - Link to `docs/structure.md` and ADRs.
+
 3. **Prerequisites**
-   - Node.js 22+, npm, AWS CLI v2, AWS CDK v2, approved AWS profile.
+   - Node.js 22 or 24 LTS.
+   - npm matching the lockfile.
+   - AWS CLI v2.
+   - AWS CDK v2.
+   - Named AWS profile and a configured account ID.
+   - Approved Cognito test-user secret for deployed tests.
+
 4. **Quick start**
-   - Clone, `npm ci`, contract generation, checks, and local static build.
+   - Clone, `npm ci`, contract generation, lint, type-check, tests, and local static build.
+   - No local unit test requires AWS credentials.
+
 5. **Deploy**
-   - Target verification, synth, diff, confirmation boundary, access gate, frontend upload, and smoke test.
+   - Exact commands from section 8.
+   - Confirmation boundary for AWS-changing commands.
+   - Expected stack outputs.
+   - Infrastructure, access-gate, then frontend deployment order.
+
 6. **Configuration**
 
-   | Setting | Purpose | Secret |
-   |---|---|---:|
-   | `profile` | Approved AWS named profile | No |
-   | `region` | Deployment Region | No |
-   | `stackPrefix` | Unique developer or branch stack prefix | No |
-   | `owner` | Cost allocation tag | No |
-   | `budgetEmail` | Budget notification recipient | No |
-   | Cognito IDs in `config.json` | Browser OIDC configuration | No |
+   | Name | Description | Example |
+   |---|---|---|
+   | `NEXT_PUBLIC_API_BASE_URL` | Versioned API URL | `https://example.execute-api.us-east-1.amazonaws.com/v1` |
+   | `NEXT_PUBLIC_COGNITO_USER_POOL_ID` | Public Cognito pool ID | `us-east-1_example` |
+   | `NEXT_PUBLIC_COGNITO_CLIENT_ID` | Public PKCE client ID | `exampleclientid` |
+   | `NEXT_PUBLIC_COGNITO_DOMAIN` | Managed-login domain | `https://example.auth.us-east-1.amazoncognito.com` |
+   | `NEXT_PUBLIC_COGNITO_SCOPE` | Requested API scopes | `openid email order-intake-api/orders.read order-intake-api/orders.write` |
+
+   These are public browser configuration values, not secrets.
 
 7. **API**
    - Link to `contracts/openapi.yaml`.
-   - Request, response, error, cursor, and idempotency examples.
-8. **Event contract**
+   - Request, response, pagination, error, and idempotency examples.
+   - Seven-day idempotency retention.
+
+8. **Events**
    - Link to `contracts/events/order-placed.v1.json`.
    - EventBridge source and detail type.
-   - At-least-once delivery and deduplication requirement.
+   - Consumer deduplication requirement.
+   - Notification-service ownership boundary.
+
 9. **Security notes**
-   - No public routes.
-   - Cognito authentication and resource ownership.
-   - Private S3 origin.
-   - Synthetic data stored in DynamoDB.
-   - No secrets or tokens in logs.
+   - Static assets are public through CloudFront; S3 is private.
+   - All business API methods require Cognito.
+   - `OPTIONS` is the only deliberately public API method.
+   - CORS allowlist.
+   - Orders are scoped from the authenticated `sub`.
+   - Synthetic order data is stored in DynamoDB.
+   - No secrets or tokens are stored in frontend configuration or logs.
+
 10. **Testing**
-    - Local and deployed test commands.
-    - Isolated-stack approval requirement.
+    - Local commands.
+    - Isolated-stack requirement and confirmation.
+    - Test-user secret handling.
+
 11. **Cleanup**
+    - Destroy notification consumers first.
     - Exact destroy command.
-    - Explicit warning that prototype data is deleted.
-12. **Known limitations**
-    - GSI list visibility is eventually consistent.
-    - Notifications can receive duplicate events.
-    - The system is prototype-tier, not approved for production data.
+    - Prototype resources and data are deleted.
+    - Post-destroy retained-resource check.
 
 ---
 
 ## 10. Git and review package
 
-### Branch
+**Branch**
 
 ```text
 feat/order-intake-service
 ```
 
-Create it from `main`.
-
-### Commit sequence
+**Commit sequence**
 
 ```text
-chore(project): scaffold TypeScript workspace
-docs(architecture): define modules and service boundaries
-feat(contracts): define order API and event contracts
-feat(orders): add order domain and use cases
-feat(orders): add DynamoDB repository and outbox
-feat(events): publish OrderPlaced events
-feat(web): add authenticated order interface
-feat(infra): add serverless AWS infrastructure
-test(orders): cover API, events, and infrastructure
-docs(readme): add deployment and cleanup guide
+feat(contracts): define order API and OrderPlaced event
+docs(architecture): define service boundaries and decisions
+build(project): initialize TypeScript workspace
+feat(orders): implement order creation and listing
+feat(events): publish OrderPlaced events from DynamoDB stream
+feat(infra): add authenticated serverless order stack
+feat(web): add static order intake interface
+test(orders): add contract and deployed-stack coverage
+chore(scripts): add deployment and cleanup workflows
+docs(readme): document operation and security
 ```
 
-The contract commit precedes producer and consumer implementation. Generated contract types are committed with that contract change.
+The first commit contains only `contracts/`. The notification agent can branch from that contract commit and work independently.
 
-### Pull request title
+**Pull request title**
 
 ```text
 feat(orders): add authenticated serverless order intake
 ```
 
-### Pull request description
+**Pull request description**
 
-- **Problem:** Stakeholders need an authenticated eight-week order intake prototype.
-- **Approach:** Static Next.js, Cognito, API Gateway, Lambda, DynamoDB transactional outbox, and EventBridge.
-- **Testing:** Unit, property, contract, CDK, isolated integration, and Playwright checks listed above.
-- **Security:** No public API routes, caller-derived ownership, private S3 origin, scoped IAM, and no request-body logging.
-- **Notification integration:** `OrderPlaced` v1 is the only shared boundary. The parallel notification service generates its types from that schema.
+- Problem: stakeholders need an authenticated, temporary order-intake workflow.
+- Approach: static Next.js, Cognito, API Gateway, Lambda, DynamoDB, DynamoDB Streams, and EventBridge.
+- Testing: list every local check, CDK synth/diff result, access-gate result, integration test, and Playwright result.
+- Security: identity-derived ownership, private S3 origin, scoped IAM, strict validation, and no secrets in frontend configuration.
+- Contract impact: introduces Order API v1 and `OrderPlaced` v1.
+- Deployment order: infrastructure, access gates, frontend, integration tests, smoke test.
 
-### Risks
+**Risks**
 
-- DynamoDB GSI results are eventually consistent.
-- Stream and EventBridge delivery are at least once.
-- Cognito stakeholder account provisioning is administrative.
-- CloudFront and Cognito callback configuration must be tested after deployment.
-- A contract mismatch could block the parallel notification service; contract tests and generated types reduce this risk.
-- `DESTROY` cleanup permanently removes all synthetic data.
-- Package versions and current AWS behavior must be checked during implementation review because this design was prepared without registry or AWS documentation access.
+- Stream and EventBridge delivery is at least once. The notification service must deduplicate `eventId`.
+- A stream record can age out after repeated failures. The SQS failure destination must be monitored and redriven promptly.
+- Cognito callback URLs and frontend public configuration depend on stack outputs.
+- Destroying the prototype stack deletes synthetic orders and Cognito users.
+- The notification stack must be removed before deleting the custom event bus.
+- The absolute API path is versioned as `/v1/orders`; clients must use the stack’s exported base URL.
 
-### Rollback
+**Rollback**
 
-- CloudFormation automatically rolls back a failed infrastructure deployment.
-- For a functional regression, deploy the previous reviewed Git SHA and upload its matching static frontend.
-- Keep `OrderPlaced` v1 published during rollback; do not change or remove its existing fields.
-- If event publication is faulty, roll back the publisher Lambda while retaining outbox records for replay.
-- If the prototype is no longer needed, run the approved destroy script. No production or irreplaceable data is expected.
+- CloudFormation rolls back a failed infrastructure deployment automatically.
+- For an application rollback, check out the previous reviewed commit and rerun `deploy-infra.sh`, the access gate, and `deploy-frontend.sh`.
+- S3 versioning preserves previous frontend object versions until cleanup.
+- The initial DynamoDB schema is stable and requires no data migration.
+- Do not roll back the event contract independently while any notification consumer depends on it. Continue publishing v1 until all consumers migrate.
+- If event publication fails after deployment, disable the notification rule or roll back the publisher Lambda while retaining the table and stream for recovery.

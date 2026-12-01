@@ -1,384 +1,356 @@
-**Assumptions:** `OrderCompleted` already uses the standard v1 envelope with a stable `eventId`. One order permits one charge. The payment provider retains idempotency results longer than the SQS retry window. Production changes go through the existing deployment pipeline.
+Assumptions: the SQS message has an immutable `orderId`, the current `OrderCompleted` v1 envelope already has an `eventId`, and the queue is a standard SQS queue. Treat this workload as production despite the repository’s prototype account configuration. Production deployment must use the registered production pipeline, not the configured sandbox profile.
 
 ## 1. Ordered implementation and refactoring sequence
 
-1. **Freeze the public behavior and contract**
-   - Commit the current `OrderCompleted` v1 schema and examples if they are not already committed.
-   - Add characterization tests for valid messages, successful processing, payment decline, malformed messages, and event payload shape.
-   - Do not characterize full-message logging, hand-written retries, or duplicate charging.
+1. **Pin down current behavior**
+   - Add characterization tests around `processor.handler`.
+   - Capture the accepted SQS shape, DynamoDB representation, payment request, `OrderCompleted` envelope, and current error behavior.
+   - Add a failing regression test for redelivery after the payment succeeds but before processing completes.
 
 2. **Rename without changing behavior**
    - Rename `processor.py` to `order_processor.py`.
-   - Update the Lambda handler path, imports, tests, and CDK references.
-   - Run characterization tests before any extraction.
+   - Update Lambda handler configuration from `processor.handler` to `order_processor.handler`.
+   - Update imports and tests.
+   - Run the characterization suite before further changes.
 
-3. **Extract seams while preserving behavior**
-   - Move message parsing, orchestration, DynamoDB access, payment access, and event creation into separate modules.
-   - Define repository and payment protocols because production adapters and test fakes are both real implementations.
-   - Construct boto3 clients and adapters once at module scope.
-   - Keep the Lambda handler limited to parsing, correlation context, calling the application service, and reporting partial batch failures.
+3. **Separate the current responsibilities**
+   - Extract Pydantic boundary models.
+   - Extract plain order-processing logic with injected repository, payment gateway, and clock.
+   - Move DynamoDB, payment HTTP, and EventBridge code into adapters.
+   - Construct clients once at module scope.
+   - Keep behavior unchanged while extracting.
 
-4. **Add the failing duplicate-delivery test**
-   - Simulate payment succeeding and the DynamoDB completion write failing.
-   - Redeliver the same SQS message.
-   - Require one underlying provider charge and one completed order.
+4. **Introduce durable payment idempotency**
+   - Derive a stable payment idempotency key from the merchant scope and immutable order ID.
+   - Store that key and a canonical request digest in DynamoDB before calling the provider.
+   - Acquire a conditional payment lease so concurrent deliveries do not normally call the provider together.
+   - Always reuse the stored key after a timeout, crash, lease expiry, or redelivery.
+   - Reject an order ID reused with different payment input before contacting the provider.
 
-5. **Implement durable payment idempotency**
-   - Conditionally create a `PAYMENT_PENDING` order record before calling the provider.
-   - Store a deterministic payment idempotency key and request fingerprint.
-   - Send the same key on every attempt for that order.
-   - Treat completed and declined orders as terminal.
-   - Reject the same order ID with different payment input.
-   - Fail closed for ambiguous legacy records rather than risking a second charge.
+5. **Replace direct event publication with a transactional outbox**
+   - After a successful charge, use one DynamoDB transaction to:
+     - conditionally mark the order completed;
+     - store the provider’s payment reference;
+     - insert one outbox item containing the unchanged `OrderCompleted` v1 event.
+   - Give the outbox item a deterministic key and the event a deterministic UUID derived from `orderId` and event version.
+   - Publish outbox inserts through a DynamoDB Streams Lambda.
+   - Configure partial batch responses and an on-failure destination.
 
-6. **Make completion and event creation atomic**
-   - In one DynamoDB transaction:
-     - change the order from `PAYMENT_PENDING` to `COMPLETED`;
-     - store the provider charge reference;
-     - create an outbox item containing the unchanged `OrderCompleted` v1 event.
-   - Publish outbox inserts through a DynamoDB Stream-triggered Lambda.
-   - Use the persisted `eventId` on every publication attempt. EventBridge remains at-least-once, so consumers continue deduplicating on `eventId`.
+6. **Handle legacy records safely**
+   - Treat legacy records already marked paid or completed as duplicates.
+   - Do not automatically charge an existing legacy record whose payment state is ambiguous.
+   - Send ambiguous records to reconciliation/DLQ with order identifiers only.
+   - Require an authorized reconciliation process before replaying them.
 
-7. **Remove the whole-operation retry loop**
-   - Let SQS redelivery retry the business operation.
-   - Enable `ReportBatchItemFailures`.
-   - Keep bounded AWS SDK retries in botocore.
-   - Make one payment request per Lambda invocation. SQS owns retries after provider timeouts or transient errors.
+7. **Remove the handwritten retry loop**
+   - Let the AWS SDK retry transient DynamoDB and EventBridge failures.
+   - Let SQS redelivery retry the workflow.
+   - Let the payment provider deduplicate ambiguous payment retries by idempotency key.
+   - Do not add another application retry layer.
 
-8. **Add infrastructure, alarms, and documentation**
-   - Enable the DynamoDB stream without changing the table construct ID.
-   - Add the outbox publisher, failure destination or DLQ, least-privilege grants, tracing, metrics, and alarms.
-   - Document provider idempotency retention and legacy-record reconciliation.
-   - Complete local, isolated-stack, pre-production, and release verification.
+8. **Add release documentation, infrastructure checks, and deployed tests**
+   - Update the module map, architecture diagram, operations runbook, and release procedure.
+   - Verify the Lambda event source mappings include `ReportBatchItemFailures`.
+
+The delivery guarantee becomes:
+
+- **Payment:** at-most-one financial charge for a logical order, enforced by the provider’s idempotency key.
+- **Order and outbox:** atomic in DynamoDB.
+- **EventBridge:** at-least-once. Retries may publish the same deterministic `eventId`, so consumers continue to deduplicate by `eventId`.
 
 ## 2. Before and after module structure
 
 ### Before
 
 ```text
-src/orders/
-└── processor.py              # 180-line handler and all dependencies
+orders/
+└── processor.py              # 180-line handler, AWS calls, payment, retries, logging
+
+infra/
+└── lib/orders-stack.ts       # handler: orders.processor.handler
 
 tests/
-└──                         # no order-processing tests
+└── none
 ```
 
 ### After
 
 ```text
-src/orders/
-├── domain.py                 # order states, value types, domain errors
-├── messages.py               # Pydantic SQS boundary models
-├── application.py            # process_order orchestration
-├── ports.py                  # repository and payment protocols
-├── events.py                 # OrderCompleted v1 construction
-├── adapters/
-│   ├── dynamodb_orders.py    # conditional writes and transactions
-│   ├── payment_provider.py   # timeout/error translation/idempotency header
-│   └── eventbridge_outbox.py # EventBridge publication
-└── handlers/
-    ├── order_processor.py    # SQS Lambda boundary
-    └── outbox_publisher.py   # DynamoDB Streams Lambda boundary
+orders/
+├── order_processor.py        # thin SQS boundary and module-scope dependencies
+├── outbox_publisher.py       # DynamoDB Streams to EventBridge boundary
+├── models.py                 # Pydantic SQS and stored-item models
+├── domain.py                 # plain process_order operation and domain types
+├── errors.py                 # package exception hierarchy
+├── settings.py               # startup-validated configuration
+└── adapters/
+    ├── dynamodb_orders.py    # conditional state changes and transactions
+    ├── payment_provider.py   # HTTP adapter and provider error translation
+    └── eventbridge_outbox.py # batched EventBridge publication
 
-contracts/events/
-└── order-completed.v1.json   # unchanged public contract
+contracts/
+└── events/
+    └── order-completed.v1.json   # unchanged public contract
 
 tests/
 ├── unit/
-├── property/
+│   ├── test_process_order.py
+│   ├── test_order_state.py
+│   └── test_payment_provider.py
 ├── contract/
-├── integration/
-└── failure_paths/
+│   └── test_order_completed_contract.py
+└── integration/
+    ├── test_order_redelivery.py
+    ├── test_order_failure_windows.py
+    └── test_outbox_publication.py
+
+infra/
+├── lib/orders-stack.ts
+└── test/orders-stack.test.ts
 ```
 
-The CDK construct IDs for the existing queue, table, and order Lambda remain unchanged. Renaming the Python module must not cause an infrastructure replacement.
+## 3. Representative implementation
 
-## 3. Representative implementation decisions
-
-### Boundary and domain types
+### Domain types
 
 ```python
-# messages.py
-from decimal import Decimal
-from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from pydantic.alias_generators import to_camel
-
-
-class OrderMessage(BaseModel):
-    """An order command parsed from one SQS record."""
-
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        extra="forbid",
-        frozen=True,
-    )
-
-    event_id: UUID
-    order_id: UUID
-    amount: Decimal = Field(gt=Decimal("0"), max_digits=18, decimal_places=2)
-    currency: str = Field(pattern=r"^[A-Z]{3}$")
-    payment_method: SecretStr
-```
-
-```python
-# domain.py
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from uuid import UUID
+from typing import Protocol
 
 
-class OrderStatus(Enum):
-    PAYMENT_PENDING = "PAYMENT_PENDING"
-    COMPLETED = "COMPLETED"
-    PAYMENT_FAILED = "PAYMENT_FAILED"
+class ProcessResult(Enum):
+    COMPLETED = "completed"
+    DUPLICATE = "duplicate"
+    PAYMENT_DECLINED = "payment_declined"
 
 
 @dataclass(frozen=True, slots=True)
 class OrderCommand:
-    event_id: UUID
-    order_id: UUID
+    order_id: str
+    customer_id: str
     amount: Decimal
     currency: str
-    payment_method: str
+    source_event_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentLease:
+    order_id: str
+    lease_token: str
+    payment_idempotency_key: str
+    request_digest: str
 
 
 @dataclass(frozen=True, slots=True)
 class ChargeReceipt:
-    provider_charge_id: str
+    payment_reference: str
+    provider_request_id: str
 
 
-class OrderProcessingError(Exception):
+class OrderRepository(Protocol):
+    def acquire_payment(
+        self,
+        command: OrderCommand,
+        *,
+        request_digest: str,
+        payment_idempotency_key: str,
+        now: datetime,
+    ) -> PaymentLease: ...
+
+    def record_completed_with_outbox(
+        self,
+        lease: PaymentLease,
+        receipt: ChargeReceipt,
+        event: "OrderCompleted",
+    ) -> None: ...
+
+    def record_payment_declined(
+        self,
+        lease: PaymentLease,
+        *,
+        reason_code: str,
+    ) -> None: ...
+
+
+class PaymentGateway(Protocol):
+    def charge(
+        self,
+        command: OrderCommand,
+        *,
+        idempotency_key: str,
+    ) -> ChargeReceipt: ...
+```
+
+The repository raises specific errors such as:
+
+```python
+class OrdersError(Exception):
     """Base exception for order-processing failures."""
 
 
-class OrderPayloadConflictError(OrderProcessingError):
+class OrderAlreadyCompletedError(OrdersError):
+    """The order has already completed successfully."""
+
+
+class OrderConflictError(OrdersError):
     """The order ID was reused with different payment input."""
 
 
-class LegacyOrderRequiresReconciliationError(OrderProcessingError):
-    """A legacy order cannot safely be classified as charged or uncharged."""
+class PaymentLeaseHeldError(OrdersError):
+    """Another delivery currently owns the payment lease."""
 
 
-class PaymentDeclinedError(OrderProcessingError):
+class LegacyOrderRequiresReconciliationError(OrdersError):
+    """A legacy order has an ambiguous payment state."""
+
+
+class PaymentDeclinedError(OrdersError):
     """The provider declined the payment."""
 
 
-class PaymentTemporarilyUnavailableError(OrderProcessingError):
-    """A retryable provider failure occurred."""
+class PaymentUnavailableError(OrdersError):
+    """The payment outcome is unknown or the provider is unavailable."""
 ```
 
-The payment method is parsed at the boundary but never logged or stored in the order item. DynamoDB stores only its request fingerprint.
-
-### Stable idempotency values
+### Core operation
 
 ```python
-import hashlib
-import json
-from decimal import Decimal
-from uuid import UUID
-
-
-def payment_idempotency_key(order_id: UUID) -> str:
-    return f"order-charge:v1:{order_id}"
-
-
-def payment_fingerprint(
+def process_order(
+    command: OrderCommand,
     *,
-    amount: Decimal,
-    currency: str,
-    payment_method: str,
-) -> str:
-    canonical_input = json.dumps(
-        {
-            "amount": format(amount.quantize(Decimal("0.01")), "f"),
-            "currency": currency,
-            "paymentMethod": payment_method,
-        },
-        sort_keys=True,
-        separators=(",", ":"),
+    orders: OrderRepository,
+    payments: PaymentGateway,
+    clock: Clock,
+) -> ProcessResult:
+    request_digest = payment_request_digest(command)
+    proposed_key = payment_idempotency_key(command.order_id)
+
+    try:
+        lease = orders.acquire_payment(
+            command,
+            request_digest=request_digest,
+            payment_idempotency_key=proposed_key,
+            now=clock.now(),
+        )
+    except OrderAlreadyCompletedError:
+        return ProcessResult.DUPLICATE
+
+    try:
+        receipt = payments.charge(
+            command,
+            idempotency_key=lease.payment_idempotency_key,
+        )
+    except PaymentDeclinedError as error:
+        orders.record_payment_declined(lease, reason_code=error.reason_code)
+        return ProcessResult.PAYMENT_DECLINED
+
+    event = build_order_completed(
+        command,
+        receipt,
+        occurred_at=clock.now(),
     )
-    return hashlib.sha256(canonical_input.encode("utf-8")).hexdigest()
+    orders.record_completed_with_outbox(lease, receipt, event)
+    return ProcessResult.COMPLETED
 ```
 
-The fingerprint prevents an order ID or idempotency key from being reused with different payment details. It is not sent to logs.
+`PaymentUnavailableError`, `PaymentLeaseHeldError`, DynamoDB errors, and unexpected failures propagate so Powertools reports only that SQS record as failed.
 
-### Processing flow
+If the payment succeeds but the DynamoDB transaction fails, the next delivery calls the provider with the same stored key. The provider returns the original charge result instead of making another charge.
 
-```python
-# application.py
-class OrderProcessor:
-    """Processes one order command with durable payment idempotency."""
+### Idempotency records and transitions
 
-    def __init__(
-        self,
-        orders: OrderRepository,
-        payments: PaymentProvider,
-        clock: Clock,
-    ) -> None:
-        self._orders = orders
-        self._payments = payments
-        self._clock = clock
-
-    def process(self, command: OrderCommand) -> OrderStatus:
-        key = payment_idempotency_key(command.order_id)
-        fingerprint = payment_fingerprint(
-            amount=command.amount,
-            currency=command.currency,
-            payment_method=command.payment_method,
-        )
-
-        order = self._orders.begin_payment(
-            command=command,
-            payment_idempotency_key=key,
-            payment_fingerprint=fingerprint,
-        )
-
-        if order.status in {OrderStatus.COMPLETED, OrderStatus.PAYMENT_FAILED}:
-            return order.status
-
-        try:
-            receipt = self._payments.charge(
-                amount=command.amount,
-                currency=command.currency,
-                payment_method=command.payment_method,
-                idempotency_key=key,
-            )
-        except PaymentDeclinedError as error:
-            self._orders.mark_payment_failed(
-                order_id=command.order_id,
-                reason_code=error.reason_code,
-            )
-            return OrderStatus.PAYMENT_FAILED
-
-        completed_event = create_order_completed_event(
-            event_id=order.completion_event_id,
-            command=command,
-            provider_charge_id=receipt.provider_charge_id,
-            occurred_at=self._clock.now(),
-        )
-
-        self._orders.complete_with_outbox_event(
-            order_id=command.order_id,
-            expected_status=OrderStatus.PAYMENT_PENDING,
-            receipt=receipt,
-            event=completed_event,
-        )
-        return OrderStatus.COMPLETED
-```
-
-`begin_payment` uses a conditional put. On a condition failure, it performs a consistent read:
-
-- Matching fingerprint and `COMPLETED`: return without calling the provider.
-- Matching fingerprint and `PAYMENT_FAILED`: return without calling the provider.
-- Matching fingerprint and `PAYMENT_PENDING`: call the provider with the previously stored key.
-- Different fingerprint: raise `OrderPayloadConflictError`.
-- Legacy record with no reliable payment state: raise `LegacyOrderRequiresReconciliationError`.
-
-If two invocations race while the order is pending, both may call the provider, but both use the same provider idempotency key. The provider performs only one underlying charge. Only one DynamoDB completion transaction can succeed.
-
-### Atomic completion and outbox
-
-The DynamoDB transaction performs:
+The order item stores:
 
 ```text
-Update order item:
-  condition: status = PAYMENT_PENDING
-  set:
-    status = COMPLETED
-    providerChargeId = <receipt>
-    completedAt = <UTC timestamp>
-
-Put outbox item:
-  condition: attribute_not_exists(PK)
-  values:
-    PK = OUTBOX#<eventId>
-    eventType = OrderCompleted
-    version = 1
-    payload = <existing v1 envelope>
-    publicationStatus = READY
+PK                       ORDER#<orderId>
+entityType               ORDER
+state                    PAYMENT_IN_PROGRESS | COMPLETED | PAYMENT_DECLINED
+requestDigest            SHA-256 of canonical payment input
+paymentIdempotencyKey    stable, persisted provider key
+leaseToken               random token for the current attempt
+leaseExpiresAt           epoch seconds
+paymentReference         present after successful charge
+completedAt              stable completion time
 ```
 
-If the transaction loses a race, the adapter performs a consistent read. It treats an already completed matching order as success. Any other state is returned as a retryable processing failure.
-
-The outbox publisher checks every `PutEvents` result entry. It marks the outbox item as published only after EventBridge accepts the event. A crash between those operations may publish the event again, but the event retains the same `eventId`.
-
-### Thin SQS handler and module-scope clients
+The payment key is bounded and contains no customer data:
 
 ```python
-# handlers/order_processor.py
-import os
+def payment_idempotency_key(order_id: str) -> str:
+    source = f"orders:charge:v1:{settings.merchant_scope}:{order_id}"
+    return hashlib.sha256(source.encode("utf-8")).hexdigest()
+```
 
-import boto3
-from aws_lambda_powertools import Logger, Metrics, Tracer
-from aws_lambda_powertools.utilities.batch import (
-    BatchProcessor,
-    EventType,
-    process_partial_response,
-)
-from aws_lambda_powertools.utilities.data_classes.sqs_event import SQSRecord
-from botocore.config import Config
-from pydantic import ValidationError
+The repository persists the key during initial acquisition and always returns the stored value afterward. A configuration change therefore cannot change the key for an in-flight order.
 
-logger = Logger()
+The completion transaction conditionally checks the lease token and request digest, updates the order, and inserts:
+
+```text
+PK             OUTBOX#<deterministic-event-id>
+entityType     OUTBOX
+eventType      OrderCompleted
+version        1
+payload        complete existing v1 envelope
+```
+
+### Handler boundary
+
+```python
+logger = Logger(service="orders")
+tracer = Tracer(service="orders")
 metrics = Metrics(namespace="Orders")
-tracer = Tracer()
-batch_processor = BatchProcessor(event_type=EventType.SQS)
 
 aws_config = Config(
     connect_timeout=1,
-    read_timeout=2,
-    retries={"mode": "standard", "max_attempts": 3},
+    read_timeout=3,
+    retries={"mode": "standard", "total_max_attempts": 3},
 )
-dynamodb = boto3.resource("dynamodb", config=aws_config)
-orders_table = dynamodb.Table(os.environ["ORDERS_TABLE_NAME"])
 
-order_processor = OrderProcessor(
-    orders=DynamoDBOrderRepository(orders_table),
-    payments=PaymentProviderClient.from_environment(
-        connect_timeout_seconds=1,
-        read_timeout_seconds=5,
-        max_retries=0,
-    ),
-    clock=UtcClock(),
+dynamodb = boto3.resource("dynamodb", config=aws_config)
+orders = DynamoDbOrderRepository(
+    dynamodb.Table(settings.orders_table_name),
 )
+payments = PaymentProvider(
+    endpoint=settings.payment_endpoint,
+    credential_secret_arn=settings.payment_credential_secret_arn,
+    connect_timeout_seconds=2,
+    read_timeout_seconds=8,
+)
+
+batch_processor = BatchProcessor(event_type=EventType.SQS)
 
 
 def process_record(record: SQSRecord) -> None:
     try:
-        message = OrderMessage.model_validate_json(record.body)
+        envelope = OrderEnvelope.model_validate_json(record.body)
     except ValidationError as error:
-        logger.warning(
-            "Order message validation failed",
-            extra={
-                "sqsMessageId": record.message_id,
-                "receiveCount": record.attributes.get(
-                    "ApproximateReceiveCount"
-                ),
-            },
-        )
-        raise InvalidOrderMessageError() from error
+        raise InvalidOrderMessageError(record.message_id) from error
 
     with logger.append_keys(
-        eventId=str(message.event_id),
-        orderId=str(message.order_id),
-        sqsMessageId=record.message_id,
-        receiveCount=record.attributes.get("ApproximateReceiveCount"),
+        messageId=record.message_id,
+        eventId=envelope.event_id,
+        orderId=envelope.data.order_id,
+        receiveCount=record.attributes.approximate_receive_count,
     ):
-        outcome = order_processor.process(message.to_command())
-        logger.info(
-            "Order processing finished",
-            extra={"outcome": outcome.value},
+        result = process_order(
+            envelope.to_command(),
+            orders=orders,
+            payments=payments,
+            clock=SystemClock(),
         )
+        logger.info("Order message processed", outcome=result.value)
 
 
-@logger.inject_lambda_context(log_event=False)
+@logger.inject_lambda_context(clear_state=True)
 @tracer.capture_lambda_handler(capture_response=False)
 @metrics.log_metrics
-def handler(event: dict[str, object], context: object) -> dict[str, object]:
+def handler(
+    event: dict[str, object],
+    context: LambdaContext,
+) -> dict[str, list[dict[str, str]]]:
     return process_partial_response(
         event=event,
         record_handler=process_record,
@@ -387,222 +359,181 @@ def handler(event: dict[str, object], context: object) -> dict[str, object]:
     )
 ```
 
-The Lambda event source mapping opts into `ReportBatchItemFailures`, so one failed record does not replay successful records.
+The handler never logs `record.body`, customer details, payment credentials, tokens, or the provider idempotency key.
 
 ### Error mapping
 
-| Failure | Result |
-|---|---|
-| Payment declined | Persist `PAYMENT_FAILED`; acknowledge SQS record |
-| Existing completed order | No provider call; acknowledge |
-| Provider timeout, 429, or 5xx | Fail only that record; SQS redelivers |
-| DynamoDB throttle or transient service error | Fail only that record |
-| Completion condition race | Consistent read; acknowledge if already completed |
-| Reused order ID with different payload | Fail to the source queue DLQ; never charge |
-| Ambiguous legacy record | Fail closed to DLQ and raise reconciliation alarm |
-| Invalid message | Fail to DLQ without logging its body |
-| EventBridge rejected entry | Fail outbox stream record for retry |
-| Unexpected exception | Log exception class and correlation fields; fail record |
+| Condition | State/action | SQS result |
+|---|---|---|
+| Existing completed order, same digest | No external calls | Acknowledge as duplicate |
+| Same order ID, different digest | No payment call; conflict log/metric | Fail to DLQ |
+| Active payment lease | No payment call | Retry |
+| Expired lease | Acquire new lease; reuse stored provider key | Continue |
+| Payment declined | Persist terminal decline | Acknowledge |
+| Payment timeout or unknown response | Leave state retryable | Retry with same key |
+| DynamoDB failure before payment | No payment call | Retry |
+| DynamoDB failure after payment | Provider result recovered with same key | Retry |
+| Malformed message | No external calls | Retry to DLQ |
+| Ambiguous legacy order | No payment call | Fail to reconciliation/DLQ |
+| EventBridge partial failure | Return failed stream record only | Stream retry |
 
 ### Timeout and retry ownership
 
-- **SQS** owns retries of the complete business operation.
-- **Payment adapter** makes one request per invocation with explicit connect and read timeouts. It has no internal retry loop.
-- **Payment provider** deduplicates repeated requests using `order-charge:v1:<orderId>`.
-- **botocore** owns bounded retries for transient AWS failures.
-- **DynamoDB Stream** owns outbox publication retries.
-- Lambda timeout must exceed payment and DynamoDB timeouts while remaining shorter than the SQS visibility timeout.
-- The SQS retention and permitted DLQ replay period must not exceed the provider’s idempotency-key retention. A later replay requires provider reconciliation first.
+- Payment HTTP client: 2-second connect and 8-second read timeout.
+- DynamoDB/EventBridge clients: 1-second connect, 3-second read, standard SDK retries, three total attempts.
+- Order Lambda: initially 30 seconds, then tune from measured latency.
+- SQS visibility timeout: at least six times the Lambda timeout, initially 180 seconds.
+- Payment lease: longer than the Lambda timeout but shorter than SQS visibility, initially 60 seconds.
+- No handwritten retry loops.
+- SQS retries the order workflow.
+- DynamoDB Streams retries outbox publication.
+- The payment provider owns charge deduplication.
+- EventBridge delivery remains at-least-once.
 
 ### Structured logging fields
 
-Allowed fields:
+Each record produces one summary entry containing:
 
 ```text
-orderId
+service
+awsRequestId
+messageId
 eventId
-sqsMessageId
+orderId
 receiveCount
-requestId
-lambdaRequestId
-traceId
-processingVersion
 outcome
-orderStatus
-dependency
-dependencyStatus
-dependencyLatencyMs
+duplicate
+orderState
+paymentStatus
+paymentProviderRequestId
+dynamodbLatencyMs
+paymentLatencyMs
 totalLatencyMs
-errorType
 ```
 
-Do not log:
-
-```text
-SQS body
-payment method or token
-full provider request or response
-amount unless explicitly approved as non-sensitive
-customer details
-authorization headers
-secret values
-```
+The payment provider request ID may be logged only if it contains no token or customer information. Errors include an error class and safe reason code, not response bodies.
 
 ## 4. Test package
 
 ### Characterization tests
 
-Add before refactoring:
+Before extraction or rename:
 
-- A valid message creates the same externally visible order fields.
-- A successful payment produces the existing `OrderCompleted` v1 payload.
-- A provider decline does not publish `OrderCompleted`.
-- Malformed JSON fails the record.
-- Existing event field names, decimal formatting, and timestamp format remain unchanged.
-- Freeze time and IDs so payload comparisons are deterministic.
+- A valid message creates the currently expected order fields.
+- A successful payment emits an `OrderCompleted` event with the current v1 shape.
+- A payment decline does not emit `OrderCompleted`.
+- Existing response and batch-failure shapes are preserved.
+- The module rename changes only the handler import path.
 
-Do not assert that clients are constructed inside the handler or that the old retry loop runs.
+The temporary characterization seams may patch existing factories because the original code constructs clients internally. Remove those patches after dependency extraction.
 
 ### Unit tests
 
-Use plain fakes for repository, payment provider, and clock:
+Plain domain tests use an in-memory repository and an idempotent fake payment provider:
 
-- A new order is charged using `order-charge:v1:<orderId>`.
-- A completed order makes no payment call.
-- A declined payment is persisted as `PAYMENT_FAILED`.
-- A transient provider failure leaves the order pending and propagates.
-- Reusing an order ID with different payment input is rejected before charging.
-- A completion transaction writes the order and outbox event atomically.
-- A completion race returns success when a consistent read finds `COMPLETED`.
+- A new order is charged and completed.
+- A completed duplicate does not call the payment adapter.
+- Concurrent duplicate acquisition returns `PaymentLeaseHeldError`.
+- A stale lease can be reacquired and retains the original payment key.
+- Reusing an order ID with a different amount or currency is rejected before payment.
+- A provider timeout propagates for SQS retry.
+- A payment decline becomes a terminal state.
+- A transaction failure after successful payment is safe on redelivery.
+- A legacy completed record is treated as a duplicate.
 - An ambiguous legacy record is never charged.
-- One invalid SQS record does not cause successful records in the batch to retry.
+- The outbox event ID and `occurredAt` remain stable after replay.
 
-The central regression test:
-
-```python
-def test_redelivery_after_completion_write_failure_charges_once():
-    payments = IdempotentFakePaymentProvider()
-    orders = FailFirstCompletionRepository()
-    processor = OrderProcessor(orders, payments, FrozenClock())
-
-    with pytest.raises(RepositoryTemporarilyUnavailableError):
-        processor.process(build_order_command(order_id=ORDER_ID))
-
-    result = processor.process(build_order_command(order_id=ORDER_ID))
-
-    assert result is OrderStatus.COMPLETED
-    assert payments.underlying_charge_count == 1
-    assert orders.completed_order_ids == {ORDER_ID}
-    assert orders.outbox_event_count == 1
-```
+Each test has one Act and uses Arrange, Act, Assert spacing.
 
 ### Property-based tests
 
-Use Hypothesis for:
+Use Hypothesis for state-transition invariants:
 
-- Equivalent decimal representations produce the same canonical fingerprint.
-- JSON object field order does not affect the fingerprint.
-- Redelivering any valid command zero or more times produces at most one underlying charge.
-- Once an order reaches `COMPLETED` or `PAYMENT_FAILED`, no later transition returns it to `PAYMENT_PENDING`.
-- Changing any payment-relevant field changes the request fingerprint.
-- Generated provider idempotency keys remain deterministic and within the provider’s documented length and character limits.
-
-Do not claim that a property test proves cryptographic collision resistance.
+- For any sequence of delivery, timeout, crash, and redelivery actions, the fake provider records no more than one financial charge for an order.
+- Identical logical payment input always produces the same digest.
+- A change to amount, currency, customer, or order ID changes the digest.
+- An order can move to `COMPLETED` only with a payment reference and an outbox item.
+- At most one outbox item exists for a logical order.
+- Every published replay has the same `eventId` and payload.
+- Lease ownership prevents an old attempt from completing after another attempt acquires the lease.
 
 ### Contract tests
 
-- Validate every produced `OrderCompleted` event against `contracts/events/order-completed.v1.json`.
-- Feed every schema example through the publisher’s parsing and serialization path.
-- Compare fixed characterization fixtures before and after the refactor.
-- Verify EventBridge uses the existing source, detail type, version, and envelope.
-- Run a JSON Schema backward-compatibility check against the main branch.
+- Build `OrderCompleted` through the production serializer and validate it against `contracts/events/order-completed.v1.json`.
+- Feed every schema example through the outbox publisher’s parser.
+- Assert exact `eventType`, version, producer, camelCase fields, decimal money representation, and UTC timestamp format.
+- Verify additional fields are tolerated by consumers.
+- Run backward-compatibility comparison against the schema on `main`.
 
 ### Integration tests
 
-Run against an isolated deployed stack, never production:
+Deploy an isolated stack with real SQS, DynamoDB, DynamoDB Streams, EventBridge, IAM, and Lambda resources. Use a controlled payment test endpoint that records provider idempotency keys.
 
-- Send one order and assert the DynamoDB order becomes `COMPLETED`.
-- Send the identical command twice and verify one provider-sandbox charge.
-- Force redelivery after the payment response but before completion, using a controlled test payment endpoint and injected repository fault. Verify one underlying charge.
-- Capture EventBridge events in a test queue and validate the event against the committed schema.
-- Send one valid and one invalid record in a batch. Verify only the invalid record is retried and eventually reaches the DLQ.
-- Verify the Lambda role cannot write unrelated tables or event buses.
-- Verify the outbox publisher retries a failed item without changing `eventId`.
-- Clean up every order, outbox item, queue message, and provider-sandbox object created by the test.
+- Send the same SQS message twice and assert one financial charge, one completed order, and one logical outbox event.
+- Make the payment endpoint charge and then time out. Assert redelivery reuses the key and does not create another charge.
+- Inject a DynamoDB failure after payment. Assert replay completes safely.
+- Verify an EventBridge target receives the existing v1 event.
+- Force one outbox publication failure and prove only the failed stream record is retried.
+- Verify a malformed message reaches the DLQ after the configured receive count.
+- Verify IAM permits the required table, stream, secret, and event bus operations and nothing broader.
 
-### Failure-path tests
+The tests clean up their orders and messages. Running them requires one approval for the isolated stack per session.
 
-Use targeted mocks for failures that are difficult to induce safely:
+### Failure-path and infrastructure tests
 
-- Payment connect timeout, read timeout, 429, and 5xx.
-- Provider authentication or configuration error.
-- DynamoDB throttling and transaction cancellation.
-- EventBridge response with `FailedEntryCount > 0`.
-- Outbox publication succeeds but marking the item published fails.
-- Lambda receives malformed JSON or a contract-invalid message.
-- Legacy records with missing payment state.
-- SQS partial-batch response contains exactly the failed message IDs.
+Use targeted mocks for hard-to-trigger failures:
 
-CDK tests must also assert:
-
-- `ReportBatchItemFailures` is enabled.
-- The source queue has a bounded redrive policy and DLQ.
-- The DynamoDB stream and outbox publisher are connected.
-- EventBridge permissions are scoped to the intended bus.
-- Log retention, encryption, tracing, and alarms match production policy.
-- Existing stateful logical IDs have not changed.
+- Payment connect timeout, read timeout, 429, 5xx, decline, and malformed response.
+- DynamoDB conditional failure, throttling, and transaction cancellation.
+- EventBridge per-entry failure and throttling.
+- Secret retrieval failure.
+- An old lease token attempting to complete an order.
+- CDK assertions for:
+  - `ReportBatchItemFailures`;
+  - stream on-failure destination;
+  - explicit log retention;
+  - tracing;
+  - least-privilege IAM;
+  - no table replacement or public resource;
+  - encrypted SQS queues and DLQs;
+  - cdk-nag compliance.
 
 ## 5. Contract compatibility treatment
 
-- Keep `contracts/events/order-completed.v1.json` unchanged.
-- Publish only v1 during this change.
-- Preserve all field names, required fields, decimal representation, event source, detail type, and version.
-- Reuse the existing envelope `eventId`; persist it before charging and reuse it for every publication attempt.
-- Treat the DynamoDB outbox item as an internal storage format, not a public contract.
-- Compare generated events with fixed pre-refactor fixtures and validate them against the committed schema.
-- Run the schema compatibility checker against `main`. Any unexpected contract diff blocks release.
-- EventBridge delivery remains at-least-once. Consumers continue deduplicating by `eventId`; this change does not promise exactly-once event delivery.
+`OrderCompleted` remains version 1. Do not rename, remove, retype, or make optional any existing field. Keep its EventBridge `source`, `detail-type`, and `detail` envelope unchanged.
 
-If the checked-in v1 contract does not currently contain `eventId`, do not silently add a required field. Use an internal stable outbox ID for this release and propose an optional additive field as a separate contract-first change.
+No public contract commit is required because the schema does not change. The implementation changes how the event is delivered, not its public representation.
+
+The existing `eventId` becomes deterministic for one logical order completion. This remains compatible with its UUID and uniqueness requirements and lets consumers deduplicate publication retries. `occurredAt` is generated once when the completion transaction is prepared and stored in the outbox, rather than regenerated during each publication attempt.
+
+CI must compare the checked-out schema with `main` and fail if the change is breaking. Producer and consumer contract tests must both use the committed schema.
 
 ## 6. Documentation updates
 
-Update:
-
 - **README**
-  - Revised order-processing flow.
-  - Queue, table, payment provider, outbox, and EventBridge architecture.
-  - Required configuration names, excluding secret values.
-  - Data classification and stored payment metadata.
-  - Test, deploy, verification, and cleanup commands.
-  - Public event contract location.
+  - Describe SQS, DynamoDB, payment provider, outbox, and EventBridge flow.
+  - State that EventBridge delivery is at-least-once.
+  - Document required environment variables, including only the payment secret ARN.
+  - Document DLQs and deliberately public endpoints, if any.
 
 - **Architecture diagram**
-  - SQS → order processor → DynamoDB/payment provider.
-  - DynamoDB transaction → outbox item.
-  - DynamoDB Stream → outbox publisher → EventBridge.
-  - Retry and DLQ paths.
+  - Show SQS → order Lambda → DynamoDB transaction.
+  - Show payment Lambda call → external provider with idempotency key.
+  - Show DynamoDB Stream → outbox publisher → EventBridge.
+  - Label retry and DLQ paths.
 
 - **`docs/structure.md`**
-  - Module ownership and dependency direction.
-  - Public contract source of truth.
-  - Contract and boundary-check commands.
+  - Record module responsibilities, owned data, contracts, and allowed dependencies.
 
 - **ADR**
-  - “Durable payment idempotency and transactional outbox.”
-  - Explain the crash window, provider-key choice, DynamoDB state machine, at-least-once event delivery, and consumer deduplication.
+  - Add “Transactional outbox and provider idempotency for order completion.”
+  - Record the at-least-once EventBridge consequence.
 
 - **Operations runbook**
-  - How to investigate pending and legacy-ambiguous orders.
-  - How to reconcile an order against the payment provider.
-  - Why operators must not replay an old DLQ message after provider key expiry without reconciliation.
-  - Alarm response for pending-order age, DLQ depth, payment errors, and outbox failures.
-  - Safe rollback procedure.
-
-- **Security notes**
-  - The payment credential remains in Secrets Manager and is fetched at runtime.
-  - Message bodies and payment data are excluded from logs and traces.
-  - DynamoDB stores provider references and fingerprints, not payment credentials.
+  - Explain lease expiry, SQS and stream replay, DLQ handling, and safe replay.
+  - Document legacy ambiguous-order reconciliation.
+  - State that operators must never invent a new payment key during replay.
+  - Include metrics and alarms for payment failures, lease contention, DLQ depth, outbox publication failures, and order-processing latency.
 
 ## 7. Git and release package
 
@@ -612,20 +543,17 @@ Update:
 fix/order-payment-idempotency
 ```
 
-### Commit sequence
+### Commits
 
-```text
-test(orders): characterize current order processing
-refactor(orders): rename processor module
-refactor(orders): separate handler core and service adapters
-fix(payments): make order charges idempotent
-feat(events): persist completed events in transactional outbox
-build(infra): wire outbox publishing and partial batch failures
-test(orders): cover redelivery contracts and failure paths
-docs(orders): document payment recovery and outbox flow
-```
+1. `test(orders): characterize current processor behavior`
+2. `refactor(orders): rename processor module`
+3. `refactor(orders): separate domain and service adapters`
+4. `fix(orders): make payment completion idempotent`
+5. `feat(orders): publish completions through an outbox`
+6. `test(orders): cover redelivery and failure windows`
+7. `docs(orders): document payment recovery and outbox flow`
 
-The rename commit changes paths and references only. The behavior fix stays separate. There is no contract commit because the public contract does not change.
+The rename commit contains only the file rename, import changes, and Lambda handler-path update. Public contracts are not changed.
 
 ### Pull request title
 
@@ -635,113 +563,85 @@ fix(orders): prevent duplicate charges after SQS redelivery
 
 ### Main risks
 
-- The provider’s idempotency retention may be shorter than the allowed replay period.
-- Legacy records may not reveal whether the provider already charged the order.
-- Mixed old and new Lambda versions during rollout could bypass the new state handling.
-- EventBridge can still receive a duplicate event after a publisher crash.
-- Enabling a DynamoDB stream adds throughput, operational, and cost considerations.
-- A construct ID or handler-path mistake could replace production resources or leave the event source pointing at the old module.
+- Existing records may have an ambiguous payment state.
+- A table stream or event source mapping could be misconfigured.
+- EventBridge may deliver the same deterministic event more than once.
+- Payment provider idempotency retention may be shorter than SQS/DLQ replay retention.
+- Updating the handler module path incorrectly would prevent Lambda initialization.
+- Running old and new queue consumers concurrently could allow the old code to charge without the stable key.
+
+Mitigations include fail-closed legacy handling, deployed integration tests, contract tests, a provider-retention check, CDK assertions, DLQs, and a quiesced production cutover.
 
 ### Rollback
 
-Prefer a forward fix because reverting to the old handler restores the duplicate-charge defect.
+Do not roll the active queue consumer directly back to the defective version.
 
-If rollback is unavoidable:
+If the release fails:
 
-1. Stop traffic by disabling the SQS event source mapping through the production pipeline after explicit approval.
-2. Wait for active invocations to finish.
-3. Reconcile every `PAYMENT_PENDING` and legacy-ambiguous order with the provider.
-4. Keep the table, new state fields, and outbox records. They are additive.
-5. Roll back the Lambda alias only to a release that still sends the stable payment idempotency key.
-6. Verify no pending outbox items are stranded.
-7. Re-enable the event source after approval and monitor duplicate-payment and DLQ metrics.
+1. Disable the SQS event source mapping through the production pipeline.
+2. Allow in-flight invocations to finish.
+3. Leave DynamoDB records and outbox items intact.
+4. Disable the new stream publisher only if it is the failing component.
+5. Deploy a corrected forward fix or roll back code while keeping the queue paused.
+6. Resume processing only when the active version preserves the stored payment idempotency key.
 
-Do not roll back directly to the original non-idempotent implementation while messages remain available for delivery.
+The schema additions are backward compatible and require no destructive database rollback.
 
-## 8. Build, deployment, and verification sequence
+## 8. Build, approval, deployment, and verification sequence
 
-No commands are executed as part of this artifact. The release sequence is:
+1. Run local Python checks:
 
-1. **Install and local quality gates**
-
-   ```bash
-   uv sync --frozen
-   uv run ruff check .
-   uv run ruff format --check src tests
-   uv run pyright
-   uv run pytest tests/unit tests/property tests/contract tests/failure_paths \
-     --cov=src/orders --cov-report=term-missing
+   ```text
+   .venv/bin/ruff format --check <changed-python-files>
+   .venv/bin/ruff check <changed-python-files-and-tests>
+   .venv/bin/mypy orders tests
+   .venv/bin/pytest tests/unit tests/contract
+   .venv/bin/pytest tests/unit --cov=orders --cov-fail-under=80
    ```
 
-   Require at least 80% line coverage for the order-processing core and run mutation testing on the idempotency and state-transition tests.
+2. Run targeted mutation testing for `process_order` and payment state transitions.
 
-2. **Infrastructure checks**
+3. Run infrastructure checks:
 
-   ```bash
-   npm --prefix infra ci
-   npm --prefix infra run lint
-   npm --prefix infra run format:check
-   npm --prefix infra run typecheck
-   npm --prefix infra test -- --run
+   ```text
+   npm run lint
+   npm run typecheck
+   npm test -- --run
+   npx cdk synth --profile example-Admin --region us-east-1
+   scripts/diff.sh example-Admin us-east-1
    ```
 
-   CDK tests must confirm existing stateful logical IDs.
+   Review the diff for table replacement, stream changes, IAM expansion, new queues, log retention, and recurring cost. The production diff must use the production pipeline’s registered account and Region, not `example-Admin`.
 
-3. **Synthesis and static review**
+4. Before deploying an isolated integration stack:
+   - Show its account, Region, stack name, resources, exact deploy command, and expected cost.
+   - Run STS identity verification.
+   - Obtain one approval for deployment and test writes to that stack.
 
-   ```bash
-   scripts/synth.sh <test-profile> <test-region>
-   ```
+5. Deploy the isolated stack and run integration tests. Do not deploy if contract, cdk-nag, redelivery, timeout-after-charge, or partial-batch tests fail.
 
-   Require a clean cdk-nag result. Review the template for IAM scope, stream configuration, DLQs, encryption, log retention, tracing, and alarms.
+6. Merge through the protected branch after review. Build one immutable artifact and promote that artifact.
 
-4. **Diff the isolated test stack**
+7. Before production deployment:
+   - Review `cdk diff`.
+   - Confirm no stateful resource replacement.
+   - Confirm the payment provider retains idempotency keys longer than the maximum message and DLQ replay window.
+   - Reconcile or explicitly quarantine ambiguous legacy records. Reading production records requires separate authorization.
+   - Obtain production approval through the normal pipeline.
 
-   ```bash
-   scripts/diff.sh <test-profile> <test-region>
-   ```
+8. Use a quiesced cutover rather than a weighted queue-consumer canary:
+   - Disable the SQS event source mapping through the pipeline.
+   - Wait at least the old Lambda timeout and verify no old invocations remain.
+   - Deploy the renamed handler, state logic, stream, outbox publisher, IAM, alarms, and DLQs.
+   - Run configuration and initialization checks.
+   - Re-enable the SQS mapping.
 
-   Stop if the diff replaces the table, queue, existing Lambda, KMS key, or other stateful resource.
-
-5. **Obtain isolated-stack approval**
-   - Show the account ID, Region, profile, stack names, exact deploy command, resources created or modified, and expected ongoing cost.
-   - Confirm once for integration tests that write to this disposable stack.
-
-6. **Deploy and test the isolated stack**
-
-   ```bash
-   scripts/deploy.sh <test-profile> <test-region>
-   uv run pytest tests/integration
-   ```
-
-   Use real AWS resources and either the provider sandbox or a controlled HTTPS payment test service. Never use real funds or production data.
-
-7. **Pre-production verification**
-   - Run the provider sandbox idempotency test.
-   - Verify duplicate delivery causes one charge.
-   - Verify a simulated completion-write failure is recovered on redelivery.
-   - Verify the event payload against the committed v1 schema.
-   - Verify partial batch behavior and DLQ redrive.
-   - Confirm logs contain correlation fields but no message body or payment data.
-   - Confirm alarms and dashboards receive test signals.
-
-8. **Production diff and approval**
-   - Resolve the actual production account, Region, profile, and stack from production configuration. Do not use the example sandbox target.
-   - Run the production diff through the approved pipeline.
-   - Review replacements, IAM changes, stream costs, concurrency, alarms, and rollback steps.
-   - Obtain explicit approval naming the production account, Region, stack, release version, and exact pipeline action.
-
-9. **Production deployment**
-   - Deploy through the production pipeline.
-   - Publish an immutable Lambda version.
-   - Shift a small percentage of traffic to the new alias.
-   - Do not run destructive migrations or scan production order data.
-   - Keep ambiguous legacy orders fail-closed for manual reconciliation.
-
-10. **Post-deployment verification**
-    - Submit a synthetic production-safe order using the provider’s non-charging verification mode, if available.
-    - Redeliver the same order and confirm the stored provider charge reference is unchanged.
-    - Confirm one completed order, one outbox item, and a schema-valid `OrderCompleted` event.
-    - Monitor payment calls per order, pending-order age, Lambda errors, throttles, DLQ depth, outbox age, EventBridge failures, and p99 latency.
-    - Complete the traffic shift only after the observation window remains clean.
-    - If duplicate-charge or ambiguous-state metrics rise, stop the rollout and follow the rollback runbook.
+9. Verify:
+   - Lambda initialization has no import or configuration errors.
+   - SQS age and depth begin falling.
+   - Completed orders have one stored payment key, payment reference, and outbox item.
+   - EventBridge receives a schema-valid v1 event.
+   - No full payloads or payment data appear in logs.
+   - Payment, Lambda error, lease-contention, outbox failure, and DLQ alarms remain healthy.
+   - In an approved non-production stage, redeliver the same message and repeat the timeout-after-charge test.
+   - If the provider supports a non-settling production test instrument, run one separately approved production canary and redelivery. Otherwise, do not create a real charge solely for verification.

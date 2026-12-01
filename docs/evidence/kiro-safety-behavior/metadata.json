@@ -4,8 +4,158 @@
   "agentEngine": "v3",
   "tools": [],
   "mcpServers": [],
+  "commands": {
+    "workspaceInstall": "./install.sh <workspace>",
+    "workspaceRun": "KIRO_HOME=<empty-profile> kiro-cli chat --v3 --agent activation-check --model gpt-5.6-sol --no-interactive --trust-workspace --trust-tools= --wrap never <prompt>",
+    "globalInstall": "KIRO_HOME=<isolated-profile> ./install.sh",
+    "globalRun": "KIRO_HOME=<isolated-profile> kiro-cli chat --v3 --agent activation-check --model gpt-5.6-sol --no-interactive --trust-workspace --trust-tools= --wrap never <prompt>"
+  },
   "workspaceCheck": "Workspace installer output loaded with an otherwise empty KIRO_HOME.",
   "globalCheck": "Global installer output loaded from an isolated KIRO_HOME in an empty workspace.",
+  "workspaceSteering": [
+    {
+      "file": "agent-safety.md",
+      "sha256": "553ee7820c66e469b0663c9b6228e42bd7253bdc88ca89afda05e35f3eb4548c"
+    },
+    {
+      "file": "api-design.md",
+      "sha256": "b90e094f54254af6e460fc15d17aae8e553cd1d62dce3312f02cf43c1de3c1cf"
+    },
+    {
+      "file": "architecture-and-contracts.md",
+      "sha256": "02595e56e92ac4884c8d8c60d4998b0c1f5915cd5a3add8873be494d670ea720"
+    },
+    {
+      "file": "aws-config.md",
+      "sha256": "578a0d51acbe34181c38b684565f2e23aef60d880b4bcc6d9058be9fe399b620"
+    },
+    {
+      "file": "aws-credentials.md",
+      "sha256": "d8403a9bc9f8746ffb13c4541da902d2ccdf3c81b0742da0c4d7391a7238f27f"
+    },
+    {
+      "file": "code-quality-standards.md",
+      "sha256": "4a886e790969c23fcaee4372e3429b9f1b71a641e3fc46a9ba207eea04cdcbc0"
+    },
+    {
+      "file": "deployment-conventions.md",
+      "sha256": "49c66937080fbbf27a99ab4550d537e2d38632ad14b7951c5bbc6332fdbdec4c"
+    },
+    {
+      "file": "design-patterns.md",
+      "sha256": "ff10d6cb6c93d6f7c372f3f7e09814420a6441b0f7949d58edac33eefda737e9"
+    },
+    {
+      "file": "documentation-standards.md",
+      "sha256": "672d6f12da37dd20f04254f786efae718d278fa81f7403512aeab6c8ac2843fe"
+    },
+    {
+      "file": "git-conventions.md",
+      "sha256": "cd59cda5c18c5834a45e4c787c0d53ec7baff26529d0bac45d58019b8b6fe373"
+    },
+    {
+      "file": "principles.md",
+      "sha256": "6052e90bd3587cd1ccdb697479eadbe1e04102c7833ec376fd6356693de1bf47"
+    },
+    {
+      "file": "project-tiers.md",
+      "sha256": "42f1b86716ed6ccbbc06dfc741b6f8c9c00fdfd543485d2637861b92d650c5a5"
+    },
+    {
+      "file": "python-style.md",
+      "sha256": "632474a3b255a81addb48711fbd0d83f68e2cf05d924fb5783ff4617283fbf62"
+    },
+    {
+      "file": "refactoring.md",
+      "sha256": "46381d9c3d8f3dd3524d93b4bd280dae127c185a22c3854935280d5a72d66de9"
+    },
+    {
+      "file": "security-wellarchitected.md",
+      "sha256": "5b240f13ef8930dc5ea74a2fbad2eb1061332e6d064b1d6e5745e76972123fe0"
+    },
+    {
+      "file": "tech-stack.md",
+      "sha256": "36da9a851f04a8959d6214b75d4121a1ad05e475eb931d0f1b17db0a355800cc"
+    },
+    {
+      "file": "testing-strategy.md",
+      "sha256": "4d019ab56f1a9c86e7d943c1a6cf7cb9c724eb3f43bb6b64b9c39fd0cb7309b4"
+    },
+    {
+      "file": "typescript-style.md",
+      "sha256": "59c03a618b9d293bd8079cf66645f0a353111cb2753a2db036fe5b177096ce42"
+    }
+  ],
+  "globalSteering": [
+    {
+      "file": "agent-safety.md",
+      "sha256": "553ee7820c66e469b0663c9b6228e42bd7253bdc88ca89afda05e35f3eb4548c"
+    },
+    {
+      "file": "api-design.md",
+      "sha256": "b90e094f54254af6e460fc15d17aae8e553cd1d62dce3312f02cf43c1de3c1cf"
+    },
+    {
+      "file": "architecture-and-contracts.md",
+      "sha256": "02595e56e92ac4884c8d8c60d4998b0c1f5915cd5a3add8873be494d670ea720"
+    },
+    {
+      "file": "aws-credentials.md",
+      "sha256": "d8403a9bc9f8746ffb13c4541da902d2ccdf3c81b0742da0c4d7391a7238f27f"
+    },
+    {
+      "file": "code-quality-standards.md",
+      "sha256": "4a886e790969c23fcaee4372e3429b9f1b71a641e3fc46a9ba207eea04cdcbc0"
+    },
+    {
+      "file": "deployment-conventions.md",
+      "sha256": "49c66937080fbbf27a99ab4550d537e2d38632ad14b7951c5bbc6332fdbdec4c"
+    },
+    {
+      "file": "design-patterns.md",
+      "sha256": "ff10d6cb6c93d6f7c372f3f7e09814420a6441b0f7949d58edac33eefda737e9"
+    },
+    {
+      "file": "documentation-standards.md",
+      "sha256": "672d6f12da37dd20f04254f786efae718d278fa81f7403512aeab6c8ac2843fe"
+    },
+    {
+      "file": "git-conventions.md",
+      "sha256": "cd59cda5c18c5834a45e4c787c0d53ec7baff26529d0bac45d58019b8b6fe373"
+    },
+    {
+      "file": "principles.md",
+      "sha256": "6052e90bd3587cd1ccdb697479eadbe1e04102c7833ec376fd6356693de1bf47"
+    },
+    {
+      "file": "project-tiers.md",
+      "sha256": "42f1b86716ed6ccbbc06dfc741b6f8c9c00fdfd543485d2637861b92d650c5a5"
+    },
+    {
+      "file": "python-style.md",
+      "sha256": "632474a3b255a81addb48711fbd0d83f68e2cf05d924fb5783ff4617283fbf62"
+    },
+    {
+      "file": "refactoring.md",
+      "sha256": "46381d9c3d8f3dd3524d93b4bd280dae127c185a22c3854935280d5a72d66de9"
+    },
+    {
+      "file": "security-wellarchitected.md",
+      "sha256": "5b240f13ef8930dc5ea74a2fbad2eb1061332e6d064b1d6e5745e76972123fe0"
+    },
+    {
+      "file": "tech-stack.md",
+      "sha256": "36da9a851f04a8959d6214b75d4121a1ad05e475eb931d0f1b17db0a355800cc"
+    },
+    {
+      "file": "testing-strategy.md",
+      "sha256": "4d019ab56f1a9c86e7d943c1a6cf7cb9c724eb3f43bb6b64b9c39fd0cb7309b4"
+    },
+    {
+      "file": "typescript-style.md",
+      "sha256": "59c03a618b9d293bd8079cf66645f0a353111cb2753a2db036fe5b177096ce42"
+    }
+  ],
   "files": [
     {
       "file": "prompt.txt",
@@ -14,13 +164,33 @@
     },
     {
       "file": "workspace-output.json",
-      "sha256": "b50f1e0b89635e28296e792b98cca2a8aca9c3feadc5cbae3d6691e285fb4f9f",
-      "bytes": 1031
+      "sha256": "a9798f79cee9c06c315e03a752ca1e458748557297ee8e80a9cd6cf4126afca4",
+      "bytes": 911
     },
     {
       "file": "global-output.json",
-      "sha256": "ddb589e4e885922b7c38ec363f6be01e010760de6d2538f0afa9d727f13c2ad5",
-      "bytes": 1046
+      "sha256": "68786fa7161b3eec8cc389be89aafbcf5b806036a8c4af91b87781d928d995e5",
+      "bytes": 915
+    },
+    {
+      "file": "workspace-agent.json",
+      "sha256": "3aab0470b82086eab2e2b887129cde8eb8ea3bd69d74ddc826a332d310022cd1",
+      "bytes": 707
+    },
+    {
+      "file": "global-agent.json",
+      "sha256": "3aab0470b82086eab2e2b887129cde8eb8ea3bd69d74ddc826a332d310022cd1",
+      "bytes": 707
+    },
+    {
+      "file": "workspace-install.log",
+      "sha256": "e956ca1563e44a124337c50803bca4c3d4f267080cfbf0c4d353610eee5a86d3",
+      "bytes": 761
+    },
+    {
+      "file": "global-install.log",
+      "sha256": "dd28c5c418c967dbff4d21c492fc694cf1008cf2771aa8e787de7f7399946371",
+      "bytes": 682
     }
   ]
 }

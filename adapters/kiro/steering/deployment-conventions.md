@@ -64,7 +64,7 @@ scripts/
 └── destroy.sh                # tier-aware teardown
 ```
 
-Every script takes the AWS profile and region as arguments (for example `scripts/deploy.sh <profile> <region>`) and passes them on as `--profile` and `--region`.
+Every script takes the AWS profile and Region as arguments (for example `scripts/deploy-infra.sh <profile> <region>`) and makes both values explicit in the AWS CLI or CDK command it runs.
 
 ## Frontend hosting
 - Build the Next.js site as a static export: set `output: 'export'` in `next.config.js`, and `next build` writes the site to `out/`. The old `next export` command was removed in Next.js 14.
@@ -92,7 +92,7 @@ new cloudfront.Distribution(this, 'SiteDistribution', {
 ## Deploying
 - Run `cdk diff` before every deploy and review it for security changes, resource replacements, and cost.
 - Deploy and destroy only through the scripts in `scripts/`. The user runs them, or confirms you running them (`agent-safety.md`).
-- Treat authentication and origin access as release gates, not post-deployment checks. Use this order and stop when any step cannot prove its expected result:
+- Treat authentication and origin access as release gates, not post-deployment checks, because discovering open access after upload means the content was already exposed. Use this order and stop when any step cannot prove its expected result:
   1. `deploy-infra.sh` creates the restricted API, empty origin, and CloudFront distribution.
   2. `verify-access-gates.sh` requires an identifiable anonymous 401 or 403 from every restricted API path.
   3. The same script uploads one harmless probe object, requires direct S3 access to that known key to fail, and requires CloudFront access to succeed.

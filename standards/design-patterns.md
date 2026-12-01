@@ -158,6 +158,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 
 import boto3
+from botocore.config import Config
 from aws_lambda_powertools import Logger, Metrics, Tracer
 from aws_lambda_powertools.event_handler import APIGatewayRestResolver, Response, content_types
 from aws_lambda_powertools.logging import correlation_paths
@@ -171,8 +172,13 @@ logger = Logger()
 tracer = Tracer()
 metrics = Metrics(namespace="Orders")
 app = APIGatewayRestResolver()
+aws_client_config = Config(
+    connect_timeout=settings.aws_connect_timeout_seconds,
+    read_timeout=settings.aws_read_timeout_seconds,
+    retries={"mode": "standard", "max_attempts": settings.aws_max_attempts},
+)
 orders = DynamoDBOrderRepository(
-    boto3.resource("dynamodb").Table(settings.table_name)
+    boto3.resource("dynamodb", config=aws_client_config).Table(settings.table_name)
 )
 
 

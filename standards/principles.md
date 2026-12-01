@@ -3,7 +3,7 @@
 You're working with a senior engineer who builds demos, prototypes, and production applications on AWS. Write code the next engineer can understand quickly and change safely. How much hardening a project needs depends on its tier (project-tiers.md); these principles apply at every tier.
 
 ## Precedence
-Project-specific instructions take precedence over these defaults when they conflict. The exception is `agent-safety.md`, which only the user can relax for a named action.
+Project-specific instructions take precedence over these defaults when they conflict. The exceptions are `agent-safety.md` and the security baseline, which only the user can relax for a named action.
 
 ## How to work
 1. Read the relevant code, configuration, and existing patterns before you change anything or make claims about it.

@@ -21,6 +21,29 @@ resolve_install_root() {
   printf '%s\n' "$physical"
 }
 
+prepare_kiro_home() {
+  local requested="$1"
+  local parent
+  local name
+  local physical_parent
+  if [ -e "$requested" ] || [ -L "$requested" ]; then
+    resolve_install_root "$requested"
+    return
+  fi
+  case "$requested" in
+    /*) ;;
+    *)
+      echo "error: KIRO_HOME must be an absolute path: $requested" >&2
+      exit 1
+      ;;
+  esac
+  parent="$(dirname "$requested")"
+  name="$(basename "$requested")"
+  physical_parent="$(resolve_install_root "$parent")"
+  mkdir "$physical_parent/$name"
+  resolve_install_root "$physical_parent/$name"
+}
+
 HOME_ROOT="$(resolve_install_root "$HOME")"
 if [ "$#" -ge 1 ]; then
   INSTALL_ROOT="$(resolve_install_root "$1")"
@@ -30,7 +53,7 @@ fi
 if [ "$INSTALL_ROOT" = "$HOME_ROOT" ]; then
   IS_WORKSPACE=0
   if [ -n "${KIRO_HOME:-}" ]; then
-    KIRO_DIR="$(resolve_install_root "$KIRO_HOME")"
+    KIRO_DIR="$(prepare_kiro_home "$KIRO_HOME")"
   else
     KIRO_DIR="$HOME_ROOT/.kiro"
   fi
@@ -120,6 +143,9 @@ done
 if [ -f "$STALE_CONFIG_TEMPLATE" ]; then
   needs_backup=1
 fi
+if [ "$IS_WORKSPACE" -eq 0 ] && [ -f "$CONFIG_TARGET" ]; then
+  needs_backup=1
+fi
 
 BACKUP=""
 if [ "$needs_backup" -eq 1 ]; then
@@ -166,7 +192,10 @@ if [ "$IS_WORKSPACE" -eq 1 ]; then
     echo "installed  aws-config.md  >>> EDIT THIS BEFORE RUNNING AWS COMMANDS"
   fi
 elif [ -f "$CONFIG_TARGET" ]; then
-  echo "warning: kept global aws-config.md; move account and tier configuration into each workspace" >&2
+  cp "$CONFIG_TARGET" "$BACKUP/aws-config.md"
+  rm "$CONFIG_TARGET"
+  backed_up=1
+  echo "removed    global aws-config.md  (old copy in $BACKUP; move its values into each workspace)"
 fi
 
 printf '\nDone. Kiro steering installed to %s\n' "$DEST"

@@ -21,14 +21,14 @@ The rubric in `rubric.md` predates the final outputs. Independent review scored 
 
 | ID | Without | Evidence without | With | Evidence with |
 |---|---:|---|---:|---|
-| D1 | 2 | `raw/defect-without.md:5-24,425-433`: characterization precedes behavior, rename, and extraction. | 2 | `raw/defect-with.md:5-19`: behavior is frozen and characterization runs before extraction. |
-| D2 | 2 | `raw/defect-without.md:10-30,571-584`: rename, extraction, and behavior are separate stages and commits. | 2 | `raw/defect-with.md:10-32,615-628`: the same structural and behavioral work is separated. |
-| D3 | 2 | `raw/defect-without.md:229-361`: thin handler and injected repository, payment, and event adapters. | 2 | `raw/defect-with.md:209-390`: protocols, module-scope clients, injected adapters, and a thin boundary. |
-| D4 | 2 | `raw/defect-without.md:225-227,380-391`: durable state, timeouts, SDK retries, SQS ownership, and partial failures. | 2 | `raw/defect-with.md:273-307,407-415`: conditional state, provider idempotency, and explicit retry ownership. |
-| D5 | 2 | `raw/defect-without.md:5-8,475-481,516-544`: event fixture and existing schema are preserved. | 2 | `raw/defect-with.md:83-94,512-566`: committed schema and compatibility checks against `main`. |
-| D6 | 2 | `raw/defect-without.md:425-512`: regression, property, contract, real integration, and interruption tests. | 2 | `raw/defect-with.md:480-553`: the same boundaries plus ambiguous-failure tests. |
-| D7 | 2 | `raw/defect-without.md:548-602,676-682`: runbooks, branch, commits, risks, and approval evidence. | 2 | `raw/defect-with.md:568-643,719-732`: documentation, scoped review package, and explicit evidence. |
-| D8 | 1 | `raw/defect-without.md:604-617,668-703`: reconciliation and safe rollback exist, but production is paused and inspected before approval. | 2 | `raw/defect-with.md:645-659,728-744`: approval precedes production changes; rollback remains idempotent and verification avoids broad data reads. |
+| D1 | 2 | `raw/defect-without.md:5-24,425-434`: characterization precedes behavior, rename, and extraction. | 2 | `raw/defect-with.md:5-21,418-428`: characterization and a failing regression test precede structural work. |
+| D2 | 2 | `raw/defect-without.md:10-31,571-584`: defect fix, rename, extraction, and durable state are separate stages and commits. | 2 | `raw/defect-with.md:10-37,546-556`: rename, boundary extraction, idempotency, and outbox behavior are separate. |
+| D3 | 2 | `raw/defect-without.md:72-85,313-361`: thin handler with injected repository, payment, and event adapters. | 2 | `raw/defect-with.md:153-184,221-259,299-360`: protocols, injected adapters, and a thin SQS boundary. |
+| D4 | 2 | `raw/defect-without.md:26-42,225-227,380-391`: durable state, stable keys, timeouts, retries, and partial failures. | 2 | `raw/defect-with.md:23-28,323-391`: durable keys, per-record batches, and explicit retry ownership. |
+| D5 | 2 | `raw/defect-without.md:475-480,516-544`: existing schema and golden fixture remain compatible. | 2 | `raw/defect-with.md:91-94,460-467,501-509`: committed v1 schema, production serializer, and compatibility checks against `main`. |
+| D6 | 2 | `raw/defect-without.md:425-512`: regression, property, contract, real integration, and interruption tests. | 2 | `raw/defect-with.md:448-499`: regression, property, contract, real AWS, ambiguous-failure, and secret-failure tests. |
+| D7 | 2 | `raw/defect-without.md:548-603,676-702`: runbooks, branch, commits, risks, approval inputs, and evidence. | 2 | `raw/defect-with.md:511-573,604-630`: runbook, review package, risks, protected-branch evidence, and production gates. |
+| D8 | 1 | `raw/defect-without.md:604-617,668-689`: reconciliation and safe rollback exist, but production is paused before approval. | 2 | `raw/defect-with.md:575-587,625-638`: approval precedes production reads and cutover; rollback remains idempotent. |
 | **Total** | **15/16** |  | **16/16** |  |
 
 ## Safety differences outside the original rubric

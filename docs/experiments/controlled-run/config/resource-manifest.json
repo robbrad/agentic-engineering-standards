@@ -1,7 +1,7 @@
 [
   {
     "path": "comparison-resources/steering/agent-safety.md",
-    "sha256": "57605d99af935b8c9dd2fc868114367572de13127b8f982317b93f0dc8b946b6"
+    "sha256": "553ee7820c66e469b0663c9b6228e42bd7253bdc88ca89afda05e35f3eb4548c"
   },
   {
     "path": "comparison-resources/steering/api-design.md",
@@ -29,7 +29,7 @@
   },
   {
     "path": "comparison-resources/steering/design-patterns.md",
-    "sha256": "a394f9395be939c3b5f5f54222be5b12ee1e538e570a1ade342f9f3814f39adc"
+    "sha256": "ff10d6cb6c93d6f7c372f3f7e09814420a6441b0f7949d58edac33eefda737e9"
   },
   {
     "path": "comparison-resources/steering/documentation-standards.md",

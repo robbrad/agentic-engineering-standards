@@ -14,7 +14,7 @@ Install in one workspace, which also creates an inactive-until-completed `aws-co
 ./adapters/kiro/install.sh /path/to/project
 ```
 
-Install the standards globally without creating AWS account configuration. When `KIRO_HOME` is set, the installer uses that Kiro profile instead of `~/.kiro`:
+Install the standards globally without creating AWS account configuration. When `KIRO_HOME` is set, the installer creates or uses that Kiro profile instead of `~/.kiro`. Upgrading an older global installation backs up and removes its active `aws-config.md` so the values can be moved into each workspace:
 
 ```shell
 ./adapters/kiro/install.sh

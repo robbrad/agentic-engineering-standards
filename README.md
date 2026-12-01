@@ -56,8 +56,9 @@ The workspace path must already exist and must not itself be a symbolic link. Th
 - backs up changed files before replacing them;
 - backs up and removes an `aws-config.md.example` left by an earlier release;
 - creates workspace `aws-config.md` from `templates/aws-config.md` when the project has none;
-- leaves an existing `aws-config.md` untouched;
-- never creates `aws-config.md` during a global install because one account, profile, and tier should not silently apply to every workspace.
+- leaves an existing workspace `aws-config.md` untouched;
+- never creates `aws-config.md` during a global install because one account, profile, and tier should not silently apply to every workspace;
+- backs up and removes a legacy global `aws-config.md`, preserving its values for migration into each workspace.
 
 Fill in workspace `aws-config.md` before asking the agent to run AWS or CDK commands. Until every placeholder is replaced, the agent treats the target and tier as undeclared and asks.
 

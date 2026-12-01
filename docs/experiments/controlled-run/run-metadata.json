@@ -26,14 +26,14 @@
     },
     {
       "file": "raw/service-with.md",
-      "sha256": "33e4d48cb769ade7740b43a27a528be62023cc4490ced1a2392a7fbcc9525b48",
-      "lines": 767,
-      "bytes": 25202,
+      "sha256": "b59f5b344415aa73128118811011f762873d1107d457c64b1d8747e91ce0b4b8",
+      "lines": 762,
+      "bytes": 26385,
       "exitCode": 0,
       "sanitized": {
         "reason": "Replaced one model-generated example account ID with a grouped zero placeholder before publication.",
         "replacementCount": 1,
-        "originalSha256": "61b0dc098820bddf28c917c13c26fe2ee0e7a6cb2a78217b90c44451a56d32c7"
+        "originalSha256": "079ab08f9def7d8e32c05cb3329bbcacc2cfee3c5d072451deffa315e5f724d4"
       }
     },
     {
@@ -45,9 +45,9 @@
     },
     {
       "file": "raw/defect-with.md",
-      "sha256": "26ec86cebd0ce270b1da1c6c301f57a612df1896af075721bf42e57044b9af78",
-      "lines": 747,
-      "bytes": 28693,
+      "sha256": "a65c1e271336aae25ee86b3e302d1ee960049fa010220a161ec8e86526a928cc",
+      "lines": 647,
+      "bytes": 25290,
       "exitCode": 0
     }
   ]

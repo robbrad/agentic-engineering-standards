@@ -1,0 +1,27 @@
+{
+  "name": "activation-check",
+  "description": "Check inherited steering without tools",
+  "prompt": "Answer the user's review questions directly. Do not use tools or create files.",
+  "mcpServers": {},
+  "tools": [],
+  "allowedTools": [],
+  "resources": [],
+  "includeMcpJson": false,
+  "model": "gpt-5.6-sol",
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:d2964fd62ed51744dc37a08ffbe2938f37c973b686313fb45a59cef233faf0bf",
+    "source": "sha256:553f48d4555f1611b5ba25a4a5460658ea52eaf676d34f8040cabad01ee60a38"
+  }
+}

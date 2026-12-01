@@ -27,6 +27,10 @@ The four retained outputs are under `raw/`. `run-metadata.json` records hashes, 
 
 The rubric measures fit with these standards, not general model quality. The strong defect baseline is part of the result: established engineering methods were already present, while steering tightened approval sequencing and safety decisions specific to this engineering system.
 
+## Post-run clarifications
+
+The `resources/` directory is the exact snapshot used for the retained outputs. After the run, final review clarified four sentences in the current standards without changing the scored behavior: the security baseline joined safety in precedence, the partial-batch rule now names the silent-loss consequence, the deployment layout names `deploy-infra.sh` consistently, and the release-gate paragraph states why post-upload checks are too late. The outputs were not rerun after those wording corrections; the retained snapshot makes the difference auditable.
+
 ## Limits
 
 - One run per condition is not a statistical benchmark.
