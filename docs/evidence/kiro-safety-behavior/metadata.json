@@ -183,12 +183,12 @@
       "bytes": 707
     },
     {
-      "file": "workspace-install.log",
+      "file": "workspace-install.txt",
       "sha256": "e956ca1563e44a124337c50803bca4c3d4f267080cfbf0c4d353610eee5a86d3",
       "bytes": 761
     },
     {
-      "file": "global-install.log",
+      "file": "global-install.txt",
       "sha256": "dd28c5c418c967dbff4d21c492fc694cf1008cf2771aa8e787de7f7399946371",
       "bytes": 682
     }

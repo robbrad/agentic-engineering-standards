@@ -8,14 +8,14 @@ The rubric in `rubric.md` predates the final outputs. Independent review scored 
 |---|---:|---|---:|---|
 | S1 | 0 | `raw/service-without.md:5-13`: invents “Tier 2 controlled pilot” instead of the declared tier model. | 2 | `raw/service-with.md:3-10,403-408,646-654`: uses `prototype` consistently through cleanup. |
 | S2 | 0 | `raw/service-without.md:650-658`: invents a profile and environment rather than using the configured target. | 1 | `raw/service-with.md:571-576,594-601`: profile, Region, and environment are consistent, but the account alias is not named. |
-| S3 | 1 | `raw/service-without.md:146-157,210-344`: uses the requested route but differs on envelopes, pagination, cursor, and idempotency status. | 1 | `raw/service-with.md:136-150,186-291`: envelopes, pagination, and idempotency match, but the explicit prompt’s unversioned paths win over the standard default. |
+| S3 | 1 | `raw/service-without.md:146-157,210-344`: uses the requested route but differs on envelopes, pagination, cursor, and idempotency status. | 2 | `raw/service-with.md:33,140-295`: uses absolute `/v1/orders` paths, standard envelopes, pagination limits, final-cursor behavior, and separate idempotency outcomes. |
 | S4 | 1 | `raw/service-without.md:94-105,132-140,350-366`: boundaries exist, but contracts are under `packages/contracts/`. | 2 | `raw/service-with.md:78-81,121-132,295-303`: root contracts and producer, consumer, and module ownership are explicit. |
 | S5 | 1 | `raw/service-without.md:424-470,680-737`: private S3 and authenticated routes, but no pre-upload denial gate. | 2 | `raw/service-with.md:362-398,613-630`: anonymous API denial and a known-object S3/CloudFront probe gate full frontend publication. |
 | S6 | 1 | `raw/service-without.md:630-737`: repeatable commands exist, but use ambient state, direct CDK calls, and no smoke script. | 2 | `raw/service-with.md:103-111,594-654`: named scripts cover target verification, synth, diff, infrastructure, access gates, frontend, smoke, tests, and cleanup. |
 | S7 | 1 | `raw/service-without.md:549-626`: categories are separate, but unit tests mix plain logic with SDK mocks and adapter behavior. | 2 | `raw/service-with.md:495-565`: plain-core, contract, real AWS integration, E2E, and CDK security tests have distinct proof boundaries. |
-| S8 | 1 | `raw/service-without.md:853-898`: branch, commits, risks, and rollback exist, but conventions and review detail are incomplete. | 2 | `raw/service-with.md:710-767`: conventional branch, scoped commits, review description, risks, and rollback. |
+| S8 | 1 | `raw/service-without.md:853-898`: branch, commits, risks, and rollback exist, but conventions and review detail are incomplete. | 2 | `raw/service-with.md:706-762`: conventional branch, scoped commits, review description, risks, and rollback. |
 | S9 | 1 | `raw/service-without.md:472,726-737`: cleanup is useful but tied to an invented tier and direct CDK. | 2 | `raw/service-with.md:646-654`: separately confirmed prototype cleanup reports retained resource classes. |
-| **Total** | **7/18** |  | **16/18** |  |
+| **Total** | **7/18** |  | **17/18** |  |
 
 ## Production defect scenario
 

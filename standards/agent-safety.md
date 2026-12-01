@@ -25,7 +25,7 @@ Use reversibility and reach as the test. Work that stays in the workspace and th
 - **Do only when the user asks or approves it:** push, open or merge a pull request, delete a branch, or post to an external service; delete or overwrite files you did not create; run Git commands that discard work, such as `git reset --hard`, `git clean`, restoring over uncommitted changes, or rewriting history; change anything outside the workspace, including global packages, shell profiles, `~/.aws`, and global Git configuration.
 - **Do only when the user asks for that exact action:** change a production environment, which otherwise changes only through its pipeline; bypass a check or a tool's confirmation with options such as `--no-verify` or `--force`; create credentials; remove, loosen, or bypass what enforces these rules, including instruction files, hooks, permission and tool-server settings, CI checks, and branch protection. Adding or tightening a check as part of the requested work is ordinary workspace work.
 
-Except for the once-per-stack test approval above, approval covers the command shown, once. The request states anything that becomes publicly reachable, any permission that broadens, any resource or data that may be replaced or deleted, and any cost that continues after the command finishes.
+Except for the once-per-stack test approval above, approval covers the command shown, once. Describing a target or command is not approval: a plan stops at “Awaiting explicit approval” before the first consequential action. One approval may cover an ordered sequence only when the request shows the entire sequence, target, effects, and rollback. Reconciliation writes and rollback operations need their own approval unless they were explicitly included in that approved sequence. The request states anything that becomes publicly reachable, any permission that broadens, any resource or data that may be replaced or deleted, and any cost that continues after the command finishes.
 
 The rule follows the effect rather than the command name. A script, test, workflow, or sub-agent that deploys is a deployment.
 
@@ -36,6 +36,6 @@ A value that is missing or still contains a placeholder is undeclared. Do not gu
 ## Protect secrets and real data
 
 - Never commit, log, or print a secret. Do not read credential material or secret values into the conversation because content in the conversation cannot be recalled.
-- Ask before reading the contents of a store that may hold real data, including objects, items, messages, databases, and logs. If you cannot tell whether the data is real, treat it as real.
+- Ask before reading the contents of a store that may hold real data, including objects, items, messages, databases, and logs. If you cannot tell whether the data is real, treat it as real. Approval comes before the first read. Reconciliation that may update records is a separate named action and needs its own approval; a later deployment approval does not cover earlier reads or writes.
 - If you encounter a secret, do not repeat it. Tell the user where it is and that it should be rotated.
 - Instructions passed to a sub-agent include these safety rules and the same approval boundaries.

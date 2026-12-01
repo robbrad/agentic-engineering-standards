@@ -22,14 +22,14 @@ The four retained outputs are under `raw/`. `run-metadata.json` records hashes, 
 
 | Task | Without standards | With standards |
 |---|---:|---:|
-| Serverless service delivery | 7/18 | 16/18 |
+| Serverless service delivery | 7/18 | 17/18 |
 | Production duplicate-payment defect | 15/16 | 16/16 |
 
 The rubric measures fit with these standards, not general model quality. The strong defect baseline is part of the result: established engineering methods were already present, while steering tightened approval sequencing and safety decisions specific to this engineering system.
 
 ## Post-run clarifications
 
-The `resources/` directory is the exact snapshot used for the retained outputs. After the run, final review clarified four sentences in the current standards without changing the scored behavior: the security baseline joined safety in precedence, the partial-batch rule now names the silent-loss consequence, the deployment layout names `deploy-infra.sh` consistently, and the release-gate paragraph states why post-upload checks are too late. The outputs were not rerun after those wording corrections; the retained snapshot makes the difference auditable.
+The `resources/` directory is the exact snapshot used for the retained outputs. After the run, final review clarified six points in the current standards without changing the scored methodology: the security baseline joined safety in precedence, the partial-batch rule now names the silent-loss consequence, the deployment layout names `deploy-infra.sh` consistently, the release-gate paragraph states why post-upload checks are too late, production-data approval is explicitly required before the first read or reconciliation write, and a plan must stop at “Awaiting explicit approval” before production, reconciliation, or rollback actions. The outputs were not rerun after those wording corrections; the retained snapshot makes the difference auditable.
 
 ## Limits
 

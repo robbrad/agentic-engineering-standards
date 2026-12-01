@@ -670,7 +670,7 @@ def verify_evidence() -> list[str]:
                 errors.append(f"controlled-run resource hash differs: {name}")
 
     article = ARTICLE.read_text(encoding="utf-8")
-    for required in ("7/18", "16/18", "15/16", "16/16", "Kiro CLI 3.7.1"):
+    for required in ("7/18", "17/18", "15/16", "16/16", "Kiro CLI 3.7.1"):
         if required not in article:
             errors.append(f"article is missing controlled-run result: {required}")
     return errors

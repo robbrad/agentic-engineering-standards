@@ -1,0 +1,21 @@
+installed  agent-safety.md
+installed  api-design.md
+installed  architecture-and-contracts.md
+installed  aws-credentials.md
+installed  code-quality-standards.md
+installed  deployment-conventions.md
+installed  design-patterns.md
+installed  documentation-standards.md
+installed  git-conventions.md
+installed  principles.md
+installed  project-tiers.md
+installed  python-style.md
+installed  refactoring.md
+installed  security-wellarchitected.md
+installed  tech-stack.md
+installed  testing-strategy.md
+installed  typescript-style.md
+installed  aws-config.md  >>> EDIT THIS BEFORE RUNNING AWS COMMANDS
+
+Done. Kiro steering installed to /private/tmp/agentic-engineering-standards-activation-workspace-final2/.kiro/steering
+Start a new Kiro session to load the changes.
