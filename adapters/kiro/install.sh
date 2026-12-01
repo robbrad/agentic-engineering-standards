@@ -8,6 +8,7 @@ set -euo pipefail
 
 ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$ADAPTER_DIR/steering"
+CONFIG_TEMPLATE="$ADAPTER_DIR/templates/aws-config.md"
 
 resolve_install_root() {
   local requested="$1"
@@ -22,15 +23,23 @@ resolve_install_root() {
 
 if [ "$#" -ge 1 ]; then
   INSTALL_ROOT="$(resolve_install_root "$1")"
+  IS_WORKSPACE=1
 else
   INSTALL_ROOT="$(resolve_install_root "$HOME")"
+  IS_WORKSPACE=0
 fi
 KIRO_DIR="$INSTALL_ROOT/.kiro"
 DEST="$KIRO_DIR/steering"
 BACKUP_ROOT="$KIRO_DIR/steering-backups"
+CONFIG_TARGET="$DEST/aws-config.md"
+STALE_CONFIG_TEMPLATE="$DEST/aws-config.md.example"
 
 if [ ! -d "$SRC" ]; then
   echo "error: generated steering files not found at $SRC" >&2
+  exit 1
+fi
+if [ ! -f "$CONFIG_TEMPLATE" ] || [ -L "$CONFIG_TEMPLATE" ]; then
+  echo "error: AWS configuration template not found at $CONFIG_TEMPLATE" >&2
   exit 1
 fi
 
@@ -68,6 +77,17 @@ copy_regular_file() {
   mv -f "$temporary_path" "$target_path"
 }
 
+write_workspace_config() {
+  local temporary_path
+  temporary_path="$(mktemp "$DEST/.kiro-install.XXXXXX")"
+  {
+    printf '%s\n' '---' 'inclusion: always' '---' ''
+    cat "$CONFIG_TEMPLATE"
+  } > "$temporary_path"
+  chmod 0644 "$temporary_path"
+  mv -f "$temporary_path" "$CONFIG_TARGET"
+}
+
 # Validate every writable path before creating or replacing anything.
 validate_directory_path "$KIRO_DIR"
 validate_directory_path "$DEST"
@@ -75,7 +95,8 @@ validate_directory_path "$BACKUP_ROOT"
 for src in "$SRC"/*.md; do
   validate_target "$DEST/$(basename "$src")"
 done
-validate_target "$DEST/aws-config.md"
+validate_target "$CONFIG_TARGET"
+validate_target "$STALE_CONFIG_TEMPLATE"
 
 mkdir -p "$DEST"
 
@@ -87,6 +108,9 @@ for src in "$SRC"/*.md; do
     needs_backup=1
   fi
 done
+if [ -f "$STALE_CONFIG_TEMPLATE" ]; then
+  needs_backup=1
+fi
 
 BACKUP=""
 if [ "$needs_backup" -eq 1 ]; then
@@ -118,14 +142,22 @@ for src in "$SRC"/*.md; do
   copy_regular_file "$src" "$target"
 done
 
-if [ -f "$SRC/aws-config.md.example" ]; then
-  config_target="$DEST/aws-config.md"
-  if [ -f "$config_target" ]; then
+if [ -f "$STALE_CONFIG_TEMPLATE" ]; then
+  cp "$STALE_CONFIG_TEMPLATE" "$BACKUP/aws-config.md.example"
+  rm "$STALE_CONFIG_TEMPLATE"
+  backed_up=1
+  echo "removed    aws-config.md.example  (old copy in $BACKUP)"
+fi
+
+if [ "$IS_WORKSPACE" -eq 1 ]; then
+  if [ -f "$CONFIG_TARGET" ]; then
     echo "kept       aws-config.md (existing configuration left unchanged)"
   else
-    copy_regular_file "$SRC/aws-config.md.example" "$config_target"
+    write_workspace_config
     echo "installed  aws-config.md  >>> EDIT THIS BEFORE RUNNING AWS COMMANDS"
   fi
+elif [ -f "$CONFIG_TARGET" ]; then
+  echo "warning: kept global aws-config.md; move account and tier configuration into each workspace" >&2
 fi
 
 printf '\nDone. Kiro steering installed to %s\n' "$DEST"

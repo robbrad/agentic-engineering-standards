@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -155,6 +156,17 @@ def verify_adapter() -> list[str]:
     expected = Counter({"always": 7, "auto": 5, "fileMatch": 5})
     if modes != expected:
         errors.append(f"unexpected Kiro inclusion counts: {dict(modes)}")
+    generated_names = {path.name for path in generated}
+    if len(generated_names) != 17:
+        errors.append(
+            f"generated adapter has {len(generated_names)} files, expected 17"
+        )
+    if "agent-safety.md" not in generated_names:
+        errors.append("generated adapter is missing agent-safety.md")
+    if "aws-config.md.example" in generated_names:
+        errors.append(
+            "generated adapter still contains active AWS configuration template"
+        )
 
     for script in (ROOT / "install.sh", ROOT / "adapters" / "kiro" / "install.sh"):
         check = subprocess.run(
@@ -190,17 +202,18 @@ def verify_adapter() -> list[str]:
         installed = list(steering_directory.glob("*.md"))
         if first.returncode != 0 or second.returncode != 0:
             errors.append("Kiro installer failed its isolated repeat-install test")
-        if len(installed) != 17:
+        if len(installed) != 18:
             errors.append(
-                f"Kiro installer produced {len(installed)} Markdown files, expected 17"
+                f"workspace installer produced {len(installed)} Markdown files, expected 18"
             )
         expected_config = (
-            ROOT / "adapters" / "kiro" / "steering" / "aws-config.md.example"
+            b"---\ninclusion: always\n---\n\n"
+            + (ROOT / "templates" / "aws-config.md").read_bytes()
         )
         installed_config = steering_directory / "aws-config.md"
         if (
             not installed_config.exists()
-            or installed_config.read_bytes() != expected_config.read_bytes()
+            or installed_config.read_bytes() != expected_config
         ):
             errors.append(
                 "Kiro installer did not install the AWS configuration template exactly"
@@ -211,6 +224,8 @@ def verify_adapter() -> list[str]:
             changed_file.read_text(encoding="utf-8") + "\nlocal change\n",
             encoding="utf-8",
         )
+        stale_template = steering_directory / "aws-config.md.example"
+        stale_template.write_text("stale generated template\n", encoding="utf-8")
         replacement = subprocess.run(
             command,
             check=False,
@@ -218,12 +233,58 @@ def verify_adapter() -> list[str]:
             text=True,
             timeout=30,
         )
-        backups = list((workspace / ".kiro" / "steering-backups").glob("**/*.md"))
+        backups = [
+            path
+            for path in (workspace / ".kiro" / "steering-backups").rglob("*")
+            if path.is_file()
+        ]
         discoverable = list(steering_directory.glob("**/*.md"))
-        if replacement.returncode != 0 or len(backups) != 1:
-            errors.append("Kiro installer failed its changed-file backup test")
-        if len(discoverable) != 17:
+        if replacement.returncode != 0 or len(backups) != 2:
+            errors.append(
+                "Kiro installer failed its changed-file and stale-template backup test"
+            )
+        if stale_template.exists():
+            errors.append("Kiro installer did not remove stale aws-config.md.example")
+        if len(discoverable) != 18:
             errors.append("Kiro backups are discoverable as active steering files")
+
+        global_home = temporary_root / "global-home"
+        global_home.mkdir()
+        global_environment = os.environ.copy()
+        global_environment["HOME"] = str(global_home)
+        global_command = [str(ROOT / "install.sh")]
+        global_first = subprocess.run(
+            global_command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=global_environment,
+        )
+        global_steering = global_home / ".kiro" / "steering"
+        global_files = list(global_steering.glob("*.md"))
+        global_config = global_steering / "aws-config.md"
+        if global_first.returncode != 0 or len(global_files) != 17:
+            errors.append(
+                "global Kiro installation did not install exactly 17 standards"
+            )
+        if global_config.exists():
+            errors.append("global Kiro installation created aws-config.md")
+        preserved_config = b"existing global configuration\n"
+        global_config.write_bytes(preserved_config)
+        global_second = subprocess.run(
+            global_command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            env=global_environment,
+        )
+        if (
+            global_second.returncode != 0
+            or global_config.read_bytes() != preserved_config
+        ):
+            errors.append("global Kiro installation changed an existing aws-config.md")
 
         symlink_workspace = temporary_root / "symlink-project"
         symlink_steering = symlink_workspace / ".kiro" / "steering"

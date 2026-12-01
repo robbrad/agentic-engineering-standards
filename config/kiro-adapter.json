@@ -1,6 +1,11 @@
 {
   "files": [
     {
+      "source": "agent-safety.md",
+      "target": "agent-safety.md",
+      "frontMatter": "inclusion: always"
+    },
+    {
       "source": "api-design.md",
       "target": "api-design.md",
       "frontMatter": "inclusion: fileMatch\nfileMatchPattern:\n  - \"**/api/**\"\n  - \"**/handlers/**\"\n  - \"**/routes/**\"\n  - \"**/lambda/**\"\n  - \"**/openapi*.{yaml,yml,json}\""
@@ -9,11 +14,6 @@
       "source": "architecture-and-contracts.md",
       "target": "architecture-and-contracts.md",
       "frontMatter": "inclusion: auto\nname: architecture-and-contracts\ndescription: \"Use when designing or changing interfaces between modules or services, adding a module, splitting work across agents, or setting up contract and boundary checks.\""
-    },
-    {
-      "source": "aws-config.md.example",
-      "target": "aws-config.md.example",
-      "frontMatter": "inclusion: always"
     },
     {
       "source": "aws-credentials.md",

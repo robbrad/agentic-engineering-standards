@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "config" / "kiro-adapter.json"
 STANDARDS = ROOT / "standards"
 OUTPUT = ROOT / "adapters" / "kiro" / "steering"
+TEMPLATE_SOURCE = ROOT / "templates" / "aws-config.md"
+TEMPLATE_OUTPUT = ROOT / "adapters" / "kiro" / "templates" / "aws-config.md"
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +73,26 @@ def build(check: bool) -> list[str]:
 
     for path in OUTPUT.glob("*.md*"):
         if path.name not in expected_targets:
-            differences.append(f"unexpected generated file: {path.relative_to(ROOT)}")
+            if check:
+                differences.append(
+                    f"unexpected generated file: {path.relative_to(ROOT)}"
+                )
+            else:
+                path.unlink()
+
+    template = TEMPLATE_SOURCE.read_text(encoding="utf-8")
+    if check:
+        if not TEMPLATE_OUTPUT.exists():
+            differences.append(
+                f"missing generated template: {TEMPLATE_OUTPUT.relative_to(ROOT)}"
+            )
+        elif TEMPLATE_OUTPUT.read_text(encoding="utf-8") != template:
+            differences.append(
+                f"stale generated template: {TEMPLATE_OUTPUT.relative_to(ROOT)}"
+            )
+    else:
+        TEMPLATE_OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+        TEMPLATE_OUTPUT.write_text(template, encoding="utf-8")
 
     return differences
 
