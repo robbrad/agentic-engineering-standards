@@ -1,0 +1,89 @@
+{
+  "files": [
+    {
+      "source": "api-design.md",
+      "target": "api-design.md",
+      "frontMatter": "inclusion: fileMatch\nfileMatchPattern:\n  - \"**/api/**\"\n  - \"**/handlers/**\"\n  - \"**/routes/**\"\n  - \"**/lambda/**\"\n  - \"**/openapi*.{yaml,yml,json}\""
+    },
+    {
+      "source": "architecture-and-contracts.md",
+      "target": "architecture-and-contracts.md",
+      "frontMatter": "inclusion: auto\nname: architecture-and-contracts\ndescription: \"Use when designing or changing interfaces between modules or services, adding a module, splitting work across agents, or setting up contract and boundary checks.\""
+    },
+    {
+      "source": "aws-config.md.example",
+      "target": "aws-config.md.example",
+      "frontMatter": "inclusion: always"
+    },
+    {
+      "source": "aws-credentials.md",
+      "target": "aws-credentials.md",
+      "frontMatter": "inclusion: always"
+    },
+    {
+      "source": "code-quality-standards.md",
+      "target": "code-quality-standards.md",
+      "frontMatter": "inclusion: always"
+    },
+    {
+      "source": "deployment-conventions.md",
+      "target": "deployment-conventions.md",
+      "frontMatter": "inclusion: fileMatch\nfileMatchPattern:\n  - \"infra/**\"\n  - \"**/cdk.json\"\n  - \"**/bin/*.ts\"\n  - \"**/lib/**/*-stack.ts\"\n  - \"scripts/{deploy,destroy,diff}*\"\n  - \"**/Dockerfile*\"\n  - \"**/docker-compose*\"\n  - \"**/buildspec*\""
+    },
+    {
+      "source": "design-patterns.md",
+      "target": "design-patterns.md",
+      "frontMatter": "inclusion: auto\nname: design-patterns\ndescription: \"Use when deciding whether to introduce a design pattern or abstraction, or when implementing one.\""
+    },
+    {
+      "source": "documentation-standards.md",
+      "target": "documentation-standards.md",
+      "frontMatter": "inclusion: auto\nname: documentation-standards\ndescription: \"Use when creating or updating README files, documentation, diagrams, or architecture decision records.\""
+    },
+    {
+      "source": "git-conventions.md",
+      "target": "git-conventions.md",
+      "frontMatter": "inclusion: auto\nname: git-conventions\ndescription: \"Use before committing, creating a branch, or opening or describing a pull request.\""
+    },
+    {
+      "source": "principles.md",
+      "target": "principles.md",
+      "frontMatter": "inclusion: always"
+    },
+    {
+      "source": "project-tiers.md",
+      "target": "project-tiers.md",
+      "frontMatter": "inclusion: always"
+    },
+    {
+      "source": "python-style.md",
+      "target": "python-style.md",
+      "frontMatter": "inclusion: fileMatch\nfileMatchPattern:\n  - \"**/*.py\"\n  - \"**/pyproject.toml\""
+    },
+    {
+      "source": "refactoring.md",
+      "target": "refactoring.md",
+      "frontMatter": "inclusion: auto\nname: refactoring\ndescription: \"Use when refactoring or cleaning up code, reviewing code quality, or when existing structure makes a change hard.\""
+    },
+    {
+      "source": "security-wellarchitected.md",
+      "target": "security-wellarchitected.md",
+      "frontMatter": "inclusion: always"
+    },
+    {
+      "source": "tech-stack.md",
+      "target": "tech-stack.md",
+      "frontMatter": "inclusion: always"
+    },
+    {
+      "source": "testing-strategy.md",
+      "target": "testing-strategy.md",
+      "frontMatter": "inclusion: fileMatch\nfileMatchPattern:\n  - \"**/{test,tests}/**\"\n  - \"**/__tests__/**\"\n  - \"**/test_*.py\"\n  - \"**/*_test.py\"\n  - \"**/*.test.*\"\n  - \"**/*.spec.*\"\n  - \"**/conftest.py\"\n  - \"**/{pytest.ini,jest.config.*,vitest.config.*,playwright.config.*}\""
+    },
+    {
+      "source": "typescript-style.md",
+      "target": "typescript-style.md",
+      "frontMatter": "inclusion: fileMatch\nfileMatchPattern:\n  - \"**/*.ts\"\n  - \"**/*.tsx\"\n  - \"**/tsconfig*.json\""
+    }
+  ]
+}

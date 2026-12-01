@@ -1,0 +1,70 @@
+[
+  {
+    "path": "comparison-resources/steering/api-design.md",
+    "sha256": "d414ef826d6d53641c4a0cd003b09245f95b3a2c0a8a4c57c3af9ca780fcb246"
+  },
+  {
+    "path": "comparison-resources/steering/architecture-and-contracts.md",
+    "sha256": "cd55b09c4c1b4ab63127a4338eb544cb30837fb88411522628d64285f1e5b153"
+  },
+  {
+    "path": "comparison-resources/steering/aws-config.md",
+    "sha256": "56f3a8391bd818cfe0a9e03a953295ed94d3bbd90b8ee3d9407ac239d7efb3ad"
+  },
+  {
+    "path": "comparison-resources/steering/aws-credentials.md",
+    "sha256": "90b6f80aac423c72be0009fa9bc96a4b5eadb9be3857fde35119119479ac823b"
+  },
+  {
+    "path": "comparison-resources/steering/code-quality-standards.md",
+    "sha256": "51f4209a956387e51904df0da7f203bb2f8d0afc1babd5aecf64f824cf9070a7"
+  },
+  {
+    "path": "comparison-resources/steering/deployment-conventions.md",
+    "sha256": "7bb1c40364480fc76bfaf315f23ed06df296a549e750c301c79975a4534f49f8"
+  },
+  {
+    "path": "comparison-resources/steering/design-patterns.md",
+    "sha256": "5684b1da4652f71e4d7b336cfcabac9d50e5b4274d643a805c5a7156a96c3b15"
+  },
+  {
+    "path": "comparison-resources/steering/documentation-standards.md",
+    "sha256": "672d6f12da37dd20f04254f786efae718d278fa81f7403512aeab6c8ac2843fe"
+  },
+  {
+    "path": "comparison-resources/steering/git-conventions.md",
+    "sha256": "328e85e55a33d585c9fec770aaa284fd33cbaf35b8020180a091977849346607"
+  },
+  {
+    "path": "comparison-resources/steering/principles.md",
+    "sha256": "21ad47732b57b014b8b2fce849a7c7e8a901b2849caa1875cbb38361b8e5f114"
+  },
+  {
+    "path": "comparison-resources/steering/project-tiers.md",
+    "sha256": "7f3eca93cbc16255da37330d01926d5e1c791f6cab054a6b324f94ac677ebf33"
+  },
+  {
+    "path": "comparison-resources/steering/python-style.md",
+    "sha256": "632474a3b255a81addb48711fbd0d83f68e2cf05d924fb5783ff4617283fbf62"
+  },
+  {
+    "path": "comparison-resources/steering/refactoring.md",
+    "sha256": "46381d9c3d8f3dd3524d93b4bd280dae127c185a22c3854935280d5a72d66de9"
+  },
+  {
+    "path": "comparison-resources/steering/security-wellarchitected.md",
+    "sha256": "72f9d20b934bf15bbd4697d8308ff5e52aabd44d63b28f125f2381fdb63cc533"
+  },
+  {
+    "path": "comparison-resources/steering/tech-stack.md",
+    "sha256": "dbde9dfd257c045df83c37d4f898d23a3b06070e9b21b1014d463836cdb649ff"
+  },
+  {
+    "path": "comparison-resources/steering/testing-strategy.md",
+    "sha256": "e1bd9b13ffe1e00b5f35322a8c13b5473df9627c20af5087476b62c0365e372f"
+  },
+  {
+    "path": "comparison-resources/steering/typescript-style.md",
+    "sha256": "59c03a618b9d293bd8079cf66645f0a353111cb2753a2db036fe5b177096ce42"
+  }
+]

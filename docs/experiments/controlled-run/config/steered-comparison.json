@@ -1,0 +1,29 @@
+{
+  "name": "steered-comparison",
+  "description": "Controlled local steering comparison",
+  "prompt": "Complete the requested artifact directly. Do not use tools or create files.",
+  "mcpServers": {},
+  "tools": [],
+  "allowedTools": [],
+  "includeMcpJson": false,
+  "model": "gpt-5.6-sol",
+  "resources": [
+    "file://comparison-resources/steering/**/*.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:d2964fd62ed51744dc37a08ffbe2938f37c973b686313fb45a59cef233faf0bf",
+    "source": "sha256:6fc97f376878be788d7906ab816b7246261621d6beafb0425a90aa96f93a1392"
+  }
+}

@@ -1,0 +1,17 @@
+---
+inclusion: always
+---
+
+# AWS Project Configuration
+
+## Primary configuration
+
+- **Account**: <account-alias> (<12-digit-account-id>)
+- **Primary Region**: <e.g. us-east-1>
+- **Profile**: <your-named-profile>
+- **Additional Regions**:
+  - <e.g. us-west-2 (for disaster recovery)>
+
+## Tier
+
+Tier: demo | prototype | production

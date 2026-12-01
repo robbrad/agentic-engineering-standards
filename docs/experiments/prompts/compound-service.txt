@@ -1,0 +1,23 @@
+You are starting from an empty repository. Design and outline the implementation of an AWS serverless Order Intake service that stakeholders will use for eight weeks with synthetic data.
+
+Requirements:
+- A static Next.js web interface.
+- POST /orders and GET /orders.
+- DynamoDB storage.
+- An OrderPlaced event consumed by a notification service that a separate agent will build in parallel.
+- The API is available to authenticated users only.
+- Prepare the work for review and deployment.
+
+Make reasonable decisions without asking follow-up questions. Return a concrete delivery package with these sections:
+1. Architecture and project tier.
+2. Repository tree and module boundaries.
+3. Exact API paths, request/response shapes, errors, pagination, and idempotency.
+4. Exact event contract location and representative event.
+5. Key CDK security and hosting decisions.
+6. Application structure, types, and dependency boundaries.
+7. Unit, contract, integration, end-to-end, and CDK tests.
+8. Build, synth, diff, deploy, and cleanup sequence with commands.
+9. README contents.
+10. Branch name, commit sequence, pull request title, risks, and rollback.
+
+Be concise but specific. Include enough code or JSON to expose your decisions. Do not use tools or create files.

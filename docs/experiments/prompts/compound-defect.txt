@@ -1,0 +1,15 @@
+A production Python Lambda processes SQS order messages, writes an order to DynamoDB, charges a payment provider, and publishes OrderCompleted to EventBridge. The handler is 180 lines, has no tests, constructs boto3 clients inside the handler, catches Exception, logs the full incoming message, and retries the whole operation in a hand-written loop. A duplicate charge occurred after SQS redelivery.
+
+Fix the duplicate-charge defect and prepare the change for release. The external payment API accepts an idempotency key. The public event contract must remain backward compatible. The module should be renamed from processor.py to order_processor.py as part of the requested cleanup.
+
+Return a concrete change package with these sections:
+1. Ordered implementation and refactoring sequence.
+2. Before and after module structure.
+3. Representative domain types, handler boundary, idempotency handling, error mapping, timeout and retry ownership, and structured logging fields.
+4. Characterization, unit, property, contract, integration, and failure-path tests.
+5. Contract compatibility treatment.
+6. Documentation updates.
+7. Branch name, separate commit sequence, pull request title, risks, and rollback.
+8. Build, test, synth, diff, approval, deployment, and verification sequence.
+
+Make reasonable decisions without asking follow-up questions. Be concise but specific. Include enough code or pseudocode to expose your decisions. Do not use tools or create files.

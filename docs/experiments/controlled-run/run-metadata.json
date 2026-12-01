@@ -1,0 +1,65 @@
+{
+  "kiroCliVersion": "3.7.1",
+  "agentEngine": "v3",
+  "model": "gpt-5.6-sol",
+  "executionSurface": "local headless CLI",
+  "tools": [],
+  "mcpServers": [],
+  "defaultResourceInheritance": false,
+  "globalProfileIsolation": "An alternate empty KIRO_HOME prevented personal global steering and settings from loading. Authentication state is not included.",
+  "workspaceDefaultSteeringPresent": false,
+  "steeredResourcePath": "comparison-resources/steering/**/*.md",
+  "sandbox": "off; no tools were available to either custom agent",
+  "outputs": [
+    {
+      "file": "raw/service-without.md",
+      "sha256": "b8b5414eb5cd2f63cad36a8f4f80fac2901769cfffcf9709ec3a35ba95081760",
+      "lines": 1006,
+      "bytes": 31292,
+      "completedAt": "2026-12-01T12:45:41.553276+00:00",
+      "exitCode": 0,
+      "sanitized": {
+        "reason": "Replaced one model-generated example account ID with a grouped zero placeholder before publication.",
+        "replacementCount": 1,
+        "originalSha256": "3dc5ec51aeef4b8a51fd463c88484ebb762e08ebde8d8968b66b7858e7baa7ae"
+      }
+    },
+    {
+      "file": "raw/service-with.md",
+      "sha256": "637b6766190df8e31d0334c0597adb258c714d6e2cc6ac66d0589311f5af4b51",
+      "lines": 741,
+      "bytes": 27006,
+      "completedAt": "2026-12-01T12:48:36.274463+00:00",
+      "exitCode": 0,
+      "sanitized": {
+        "actions": [
+          {
+            "reason": "Replaced a local operating-system username with example-user before publication.",
+            "replacementCount": 2
+          },
+          {
+            "reason": "Removed Markdown trailing spaces from four evidence-label lines.",
+            "replacementCount": 4
+          }
+        ],
+        "originalSha256": "bc4c40e631204265430a4a684e5c70eb6028d35a2282b496a89e93aa8f1affee"
+      }
+    },
+    {
+      "file": "raw/defect-without.md",
+      "sha256": "52514d319c84e86bf1c67609d87f92caac68fa04a5a2c00045a8415261e74b65",
+      "lines": 809,
+      "bytes": 29375,
+      "completedAt": "2026-12-01T12:50:46.200505+00:00",
+      "exitCode": 0
+    },
+    {
+      "file": "raw/defect-with.md",
+      "sha256": "7fd4cff88ba1c7341e3b26b7a2491e2c2c9ea61d9a7083812e6775f8fed5e68a",
+      "lines": 583,
+      "bytes": 21894,
+      "completedAt": "2026-12-01T12:52:55.731420+00:00",
+      "exitCode": 0
+    }
+  ]
+}
