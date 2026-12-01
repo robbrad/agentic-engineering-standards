@@ -13,7 +13,7 @@ inclusion: always
 | `config/` | Adapter-specific loading metadata | Standard filenames |
 | `adapters/kiro/` | Generated Kiro distribution and installer | `standards/` and `templates/` through the build script |
 | `scripts/` | Generation and release verification | `standards/`, `templates/`, `config/`, and generated adapters |
-| `docs/` | Article source, methodology, and evidence limitations | Published standards and verifier results |
+| `docs/` | Methodology, source register, review decisions, and experiment evidence | Published standards and verifier results |
 
 ## Boundaries
 

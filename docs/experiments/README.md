@@ -1,6 +1,6 @@
 # Kiro comparison evidence
 
-The article's comparison is backed by the retained controlled run under [`controlled-run/`](controlled-run/).
+The retained comparison is under [`controlled-run/`](controlled-run/).
 
 The evidence bundle includes:
 

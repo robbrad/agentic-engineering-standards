@@ -12,7 +12,7 @@ All notable changes to this project are documented here.
 - Repeatable global and workspace installer with project-specific AWS configuration templates.
 - Primary-source register for time-sensitive product claims.
 - Public release verifier and read-only CI workflow.
-- Appendix-free article source and retained controlled-comparison evidence.
+- Retained controlled-comparison evidence.
 
 ### Changed
 

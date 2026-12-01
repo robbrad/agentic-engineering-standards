@@ -15,19 +15,11 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARTICLE = ROOT / "docs" / "kiro-steering-v2-article.md"
 FORBIDDEN_CLAIMS = (
     "Stateless changes then " + "never put data at risk",
     "CloudFormation replaces the resource and " + "loses its data",
     "removes everything the " + "project created",
     "Custom agents do not inherit " + "steering automatically",
-)
-REQUIRED_LINKS = (
-    "https://github.com/robbrad/agentic-engineering-standards",
-    "https://kiro.dev/docs/steering.md",
-    "https://kiro.dev/docs/custom-agents/configuration-reference.md",
-    "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
-    "https://docs.aws.amazon.com/cdk/v2/guide/best-practices.html",
 )
 
 
@@ -669,26 +661,12 @@ def verify_evidence() -> list[str]:
             if item.get("sha256") != digest:
                 errors.append(f"controlled-run resource hash differs: {name}")
 
-    article = ARTICLE.read_text(encoding="utf-8")
+    summary = (run_directory / "README.md").read_text(encoding="utf-8") + (
+        run_directory / "ledger.md"
+    ).read_text(encoding="utf-8")
     for required in ("7/18", "17/18", "15/16", "16/16", "Kiro CLI 3.7.1"):
-        if required not in article:
-            errors.append(f"article is missing controlled-run result: {required}")
-    return errors
-
-
-def verify_article() -> list[str]:
-    """Check publication limits and required source links."""
-    errors: list[str] = []
-    if not ARTICLE.exists():
-        return ["docs/kiro-steering-v2-article.md is missing"]
-    text = ARTICLE.read_text(encoding="utf-8")
-    if len(text) >= 40_000:
-        errors.append(f"article is {len(text)} characters; limit is 40,000")
-    if "# Appendix: complete steering pack" in text:
-        errors.append("article still contains the generated appendix")
-    for link in REQUIRED_LINKS:
-        if link not in text:
-            errors.append(f"article is missing required source link: {link}")
+        if required not in summary:
+            errors.append(f"controlled evidence is missing result: {required}")
     return errors
 
 
@@ -734,7 +712,6 @@ def main() -> None:
     errors.extend(verify_adapter())
     errors.extend(verify_activation_evidence())
     errors.extend(verify_evidence())
-    errors.extend(verify_article())
     errors.extend(prove_scanner_fails_closed())
 
     if errors:
@@ -743,7 +720,7 @@ def main() -> None:
         raise SystemExit(1)
 
     print(
-        f"PASS: verified {len(paths)} public files, generated adapter, examples, installer, article, and scanner self-tests"
+        f"PASS: verified {len(paths)} public files, generated adapter, examples, installer, evidence, and scanner self-tests"
     )
 
 

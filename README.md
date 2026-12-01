@@ -71,7 +71,7 @@ adapters/kiro/              Generated Kiro steering, templates, and installer
 config/kiro-adapter.json    Kiro inclusion metadata
 scripts/                    Adapter build and release verification
 docs/sources.md             Product claims, primary sources, and verification status
-docs/                       Article source and experiment evidence
+docs/                       Experiment evidence, source register, and reviews
 .kiro/steering/structure.md Repository module map
 ```
 
@@ -96,7 +96,7 @@ Contributors need Python 3.12, matching CI.
    python3 scripts/verify_release.py
    ```
 
-CI confirms that generated files and templates are current, examples parse, safety-critical example markers remain present, the installer works in isolation, controlled-run evidence hashes match, the article remains below 40,000 characters, and common private or internal identifiers are absent.
+CI confirms that generated files and templates are current, examples parse, safety-critical example markers remain present, the installer works in isolation, controlled-run evidence hashes match, and common private or internal identifiers are absent.
 
 ## Known limitations
 
@@ -107,9 +107,9 @@ CI confirms that generated files and templates are current, examples parse, safe
 - Tier describes the project. Per-stage hardening for disposable and production deployments is not fully modeled yet.
 - Apart from the named configuration template, the installer does not remove files that a later release drops.
 
-## Article and evidence
+## Evidence
 
-The appendix-free article source is in [`docs/kiro-steering-v2-article.md`](docs/kiro-steering-v2-article.md). Its controlled comparison retains prompts, configurations, exact steering snapshots, raw outputs, hashes, a predeclared rubric, and line-cited scoring under [`docs/experiments/controlled-run/`](docs/experiments/controlled-run/).
+The controlled comparison retains prompts, configurations, exact steering snapshots, raw outputs, hashes, a predeclared rubric, and line-cited scoring under [`docs/experiments/controlled-run/`](docs/experiments/controlled-run/).
 
 ## License
 
