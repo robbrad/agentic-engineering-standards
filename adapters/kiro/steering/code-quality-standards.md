@@ -33,7 +33,7 @@ Tests verify the solution; they don't define it. Never weaken, skip, or delete a
 - Never log secrets, tokens, or personal data. Add fields deliberately rather than logging whole payloads. Traces count as logs here: do not let a tracer capture request or response bodies that carry those values.
 
 ## Configuration
-- Runtime configuration comes from environment variables, validated at startup so a missing value fails fast with a clear message: Pydantic `BaseSettings` in Python, `zod` in TypeScript.
+- Runtime configuration comes from environment variables, validated at startup so a missing value fails fast with a clear message: a `pydantic-settings` `BaseSettings` model in Python, `zod` in TypeScript.
 - Secrets come from Secrets Manager or SSM Parameter Store, never from code or committed files. An environment variable carries the secret's name or ARN, never its value (`security-wellarchitected.md`).
 - Keep a `.env.example` that lists every variable with a description.
 
@@ -55,4 +55,4 @@ How much to add depends on the project tier (project-tiers.md).
 
 ## Event handlers
 - Make handlers for asynchronous and queue-triggered events idempotent, because events can arrive more than once (Powertools Idempotency).
-- Use partial batch responses for SQS, Kinesis, and DynamoDB Streams so one bad record doesn't fail the whole batch (Powertools Batch).
+- Use partial batch responses for SQS, Kinesis, and DynamoDB Streams so one bad record does not fail the whole batch (Powertools Batch). The event source mapping must opt in with `ReportBatchItemFailures`; otherwise Lambda ignores the partial response. Prove the wiring with a test in which one failed record is retried while successful records are not.
