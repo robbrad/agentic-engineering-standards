@@ -21,5 +21,5 @@ These are defaults for new projects. In an existing project, use what it already
 - Write multi-line scripts, such as inline Python, heredocs, and long pipelines, to a file and run the file. Long multi-line inline commands can be fragile in agent terminals, and a file is easier to review and rerun.
 - Use one-shot test commands (`pytest`, `vitest --run`), never watch mode. Don't start dev servers or other long-running processes yourself; give the user the command to run.
 - Keep repeatable operations (deploy, destroy, diff, seeding data) as scripts in `scripts/` so anyone can rerun them from a clean checkout.
-- Run installs, builds, tests, `cdk synth`, and `cdk diff` yourself. For `cdk deploy`, `cdk destroy`, and any other command that creates, changes, or deletes AWS resources, prepare the script and ask the user to run it or approve running it.
+- Run installs, builds, local tests, `cdk synth`, and `cdk diff` yourself. For `cdk deploy`, `cdk destroy`, and any other command that creates, changes, or deletes AWS resources, prepare the script and get the confirmation that `agent-safety.md` describes.
 - Pass `--profile` and `--region` explicitly on every AWS CLI and CDK command. Scripts take the profile and region as arguments instead of hard-coding them.

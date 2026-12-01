@@ -17,10 +17,14 @@ inclusion: always
 4. Ask the user when the target remains ambiguous.
 
 ## Missing configuration
-If `aws-config.md` does not exist, ask the user for the account alias, primary Region, named profile, and project tier before running AWS commands.
+If the project has no `aws-config.md`, or the file still contains placeholders, the target is undeclared. Ask the user for the account alias and ID, primary Region, named profile, and project tier before running AWS commands.
 
-## Authentication failures
-1. Run the requested AWS operation normally rather than checking credentials preemptively.
+## Confirm the target before changing resources
+Before a command that creates, changes, or deletes resources, run `aws sts get-caller-identity --profile <profile> --region <region>` and compare the account with the one recorded for the target. If they differ, or no account is recorded, stop and ask. An expired session fails loudly; a valid session for the wrong account succeeds quietly.
+
+## Authentication and authorization failures
+1. Apart from the target check above, run the requested AWS operation rather than checking credentials preemptively.
 2. If it fails for authentication, verify with `aws sts get-caller-identity --region <region> --profile <profile>`.
 3. Tell the user that AWS authentication failed and ask them to authenticate through their normal process.
 4. Stop. Do not attempt to create credentials, refresh sessions, or weaken authentication.
+5. An access-denied error is not an authentication failure. Report the denied action and resource, and stop. Do not switch profile, assume another role, or widen a policy to get past it because the denial may be the control working.

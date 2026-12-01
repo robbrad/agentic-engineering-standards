@@ -19,7 +19,7 @@ Projects should keep small reusable validation helpers beside their contract tes
 
 ## Isolated test stacks
 - Integration tests run against a stack deployed for the developer or branch, with a unique stack-name prefix. They never run against a shared or production stack.
-- Deploying the test stack follows the same ask-first rule as any other deploy (tech-stack.md).
+- Deploying the test stack needs the same confirmation as any other deploy. Running tests against it needs confirmation once per stack per session because those tests write to AWS (`agent-safety.md`).
 - Tests read endpoints, table names, and queue URLs from stack outputs or environment variables, never from hard-coded values.
 - Tests clean up the data they create.
 

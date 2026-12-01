@@ -5,11 +5,11 @@ Run the checks that apply while you work, not only at the end, because a failure
 - Build or compile.
 - The project's configured linters, formatters, and type checkers (typically `ruff check`, `ruff format`, and `mypy` or `pyright` for Python; `eslint`, `prettier`, and `tsc --noEmit` for TypeScript). Run the formatter only on files you changed, and don't introduce one to an existing project unasked.
 - Tests for the code you touched. New behavior gets tests, and a bug fix starts with a test that fails without the fix.
-- Infrastructure changes: `cdk synth` (which runs cdk-nag) and `cdk diff`. Deploying needs the user's go-ahead (tech-stack.md).
+- Infrastructure changes: `cdk synth` (which runs cdk-nag) and `cdk diff`. Deploying needs the user's confirmation (`agent-safety.md`).
 - API changes: check request and response shapes against the contract.
 - Production-tier, internet-facing code: also run a security scanner (ruff's `S` rules, Semgrep).
 
-Tests verify the solution; they don't define it. Never weaken, skip, or delete a test, or special-case inputs, to make it pass. If a test looks wrong, say so. If you couldn't run a check because of missing dependencies, credentials, or environment, say which one and why.
+Tests verify the solution; they don't define it. Never weaken, skip, or delete a test, or special-case inputs, to make it pass. If a test looks wrong, say so. The same applies to other checks: do not silence a linter, type checker, or cdk-nag rule to get a clean run. A justified suppression covers one rule in one place, states the reason beside it, and appears in your report. If you couldn't run a check because of missing dependencies, credentials, or environment, say which one and why.
 
 ## Errors and resilience
 - Handle an error where you can do something useful with it: translate it, retry it, or add context. Let everything else propagate to one top-level handler that logs it and returns a proper response.

@@ -22,7 +22,7 @@ Demos and prototypes deploy fast, but never sloppily. Every deployment is reprod
 | Local | Development and unit tests | Developer machine |
 | Dev | Integration tests and shared demos | Long-running; one stack per developer or branch when tests need isolation |
 | Demo | Stakeholder presentations | Deployed on demand, torn down afterwards |
-| Prod | Production-tier projects only | Long-lived, in its own account, changed through a pipeline |
+| Prod | Production-tier projects only | Long-lived, in its own account, changed only through a pipeline, never from an agent session |
 
 ## Infrastructure
 - All infrastructure is AWS CDK v2 in TypeScript, with no console changes and no hand-written CloudFormation.
@@ -89,7 +89,7 @@ new cloudfront.Distribution(this, 'SiteDistribution', {
 
 ## Deploying
 - Run `cdk diff` before every deploy and review it for security changes, resource replacements, and cost.
-- Deploy and destroy only through the scripts in `scripts/`. The user runs them, or approves you running them.
+- Deploy and destroy only through the scripts in `scripts/`. The user runs them, or confirms you running them (`agent-safety.md`).
 
 ## Teardown
 - Every project has a tier-aware `scripts/destroy.sh`. It removes disposable resources and preserves resources that the project's retention policy protects. Demo-tier buckets may set `autoDeleteObjects: true` so their stacks delete cleanly.

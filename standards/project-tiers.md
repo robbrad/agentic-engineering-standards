@@ -1,12 +1,14 @@
 # Project Tiers
 
-A throwaway demo and a production system shouldn't get the same hardening. Each project declares one tier in its project instructions, for example in `aws-config.md`:
+A throwaway demo and a production system should not get the same hardening. Each project declares one tier in its project instructions, for example in `aws-config.md`, as one line with one value:
 
 ```text
-Tier: demo | prototype | production
+Tier: prototype
 ```
 
-If no tier is declared, treat the project as a prototype, say so once, and suggest adding the line. The security baseline in security-wellarchitected.md applies at every tier. Workspace steering can override anything below.
+A tier that is missing or still contains a placeholder or list of options is undeclared. For an undeclared project, apply prototype rigor to process, tests, and documentation, but take the recoverable option wherever a choice is irreversible: retain stateful resources and leave `autoDeleteObjects` off. Say so once, and ask for the tier before any AWS command that changes resources. A wrong guess toward retention costs a manual cleanup; a wrong guess toward `DESTROY` costs the data.
+
+The security baseline applies at every tier. Project instructions can adjust any cell below, but they cannot lower that baseline or relax `agent-safety.md`.
 
 | Area | Demo | Prototype | Production |
 |---|---|---|---|
